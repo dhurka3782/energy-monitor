@@ -168,4 +168,36 @@ if current != last_sent:          # new reading only
 <details><summary>Why still send once right when a dashboard connects?</summary>Otherwise a new browser would show nothing until the next reading (up to 2 s).</details>
 </section>
 
+
+<section class="card" id="s17"><h2>S17 &middot; GitHub Actions CI <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>CI = Continuous Integration. Every time you push, GitHub starts a clean Linux machine and runs your tests + build automatically. If something breaks, you get a red &#10060; instead of finding it later. The green badge in the README tells recruiters "this project is tested", and it proves the code works on <b>another</b> machine, not only yours ("works on my PC" problem).</p>
+<h3>Key points</h3>
+<ul>
+<li>Workflow file lives at <code>.github/workflows/ci.yml</code> (YAML: indentation matters, like Python).</li>
+<li><code>on: push / pull_request</code> = when to run.</li>
+<li>Two <b>jobs</b> (<code>backend</code>, <code>frontend</code>) run in parallel on separate machines. Each job is a list of <b>steps</b>.</li>
+<li><code>uses:</code> = ready-made action (checkout code, setup Python/Node). <code>run:</code> = a shell command, exactly what you type locally.</li>
+<li><code>working-directory</code> = like <code>cd backend</code>, because the repo has 2 sub-projects.</li>
+<li><code>cache: pip / pnpm</code> = re-use downloaded packages, so next runs are faster.</li>
+<li><code>--frozen-lockfile</code> = install exactly the versions in <code>pnpm-lock.yaml</code>; fail if the lock is out of date (reproducible).</li>
+<li>Backend tests need no MQTT broker or ESP32 (we fake the message), so they run fine in CI.</li>
+<li>Badge URL: <code>.../actions/workflows/ci.yml/badge.svg</code>. It turns green only after the first push to GitHub (S15b).</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>- uses: actions/setup-python@v5
+  with: { python-version: "3.12", cache: pip }
+- run: pip install -r requirements.txt -r requirements-dev.txt   # app + test deps
+- run: python test_backend.py                                    # exit code != 0 => job fails
+
+- uses: pnpm/action-setup@v4        # reads "packageManager" from package.json
+- run: pnpm install --frozen-lockfile
+- run: pnpm build                   # catches syntax/import errors in React</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>How does CI know a test failed?</summary>A command that fails returns a non-zero exit code. Our test script raises AssertionError, Python exits with 1, the step turns red and the job stops.</details>
+<details><summary>Why install requirements-dev.txt too?</summary>httpx is only needed by the tests (TestClient), so it is not in requirements.txt. CI needs both.</details>
+<details><summary>Why is the badge not green yet?</summary>The workflow runs on GitHub only. Until we push (S15b), there is no run to show.</details>
+<details><summary>Why a lockfile in CI?</summary>Without it, CI might install newer package versions than you tested with, and "randomly" break.</details>
+</section>
+
 </main></body></html>

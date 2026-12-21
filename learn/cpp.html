@@ -81,4 +81,45 @@ mqtt.publish(MQTT_TOPIC, payload);</code></pre>
 <details><summary>Why change the topic on a public broker?</summary>Anybody can subscribe to broker.hivemq.com. A unique name avoids mixing with others' data and keeps yours less guessable (still not secure).</details>
 <details><summary>Why check <code>WiFi.status()</code> every loop?</summary>Wi-Fi can drop at any time; embedded code must handle failures instead of assuming success.</details>
 </section>
+
+<section class="card" id="s26"><h2>S26 &middot; Wi-Fi / MQTT auto-reconnect <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>Before, <code>connectWiFi()</code> used <code>while(...) delay(500)</code>. If the router dropped, the ESP32 got <b>stuck inside that loop</b>: no sensor reading, no LED update, no fault detection. A safety device must keep working even when the network is gone, and reconnect by itself when it comes back.</p>
+<h3>Key points</h3>
+<ul>
+<li><b>Blocking</b> code (<code>while + delay</code>) freezes everything. <b>Non-blocking</b> code checks "is it time yet?" using <code>millis()</code> and returns immediately (same trick as S4).</li>
+<li><code>ensureConnected()</code> runs every <code>loop()</code>; it tries to reconnect only once every <code>RETRY_INTERVAL_MS</code> (5 s) so we don't spam the router/broker.</li>
+<li>Order matters: no Wi-Fi &rarr; <code>return</code> (MQTT can't work); Wi-Fi OK but MQTT down &rarr; reconnect MQTT.</li>
+<li>Publish only <code>if (mqtt.connected())</code>. Offline, the device still measures, drives the LED and counts kWh; it just skips sending.</li>
+<li><code>mqtt.state()</code> returns an error code (e.g. -2 = network failed, 5 = unauthorized) &mdash; handy for debugging.</li>
+<li><code>setup()</code> now only calls <code>WiFi.begin()</code> and does not wait.</li>
+<li>Test in Wokwi: start sim, stop your internet / stop the broker, see "reconnecting..." in Serial while the LED still follows the pots; restore and see "MQTT connected".</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>unsigned long lastMqttTry = 0;
+
+void ensureConnected() {
+  unsigned long now = millis();
+  if (WiFi.status() != WL_CONNECTED) {
+    if (now - lastWiFiTry >= RETRY_INTERVAL_MS) {   // not too often
+      lastWiFiTry = now;
+      WiFi.disconnect(); WiFi.begin(WIFI_SSID, WIFI_PASS);
+    }
+    return;                                         // skip MQTT, go measure
+  }
+  if (!mqtt.connected() &amp;&amp; now - lastMqttTry >= RETRY_INTERVAL_MS) {
+    lastMqttTry = now;
+    mqtt.connect(clientId.c_str());                 // one try, no while-loop
+  }
+}
+
+if (mqtt.connected()) mqtt.publish(MQTT_TOPIC, payload);</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why is <code>delay()</code> bad here?</summary>It stops the whole program. During a 2 s delay no ADC is read and the LED can't change, so a fault could be missed.</details>
+<details><summary>Why not retry every loop() pass?</summary>loop() runs thousands of times per second. That would flood the router/broker and slow the CPU. A 5 s timer is polite.</details>
+<details><summary>What happens to readings taken while offline?</summary>Currently they're dropped (only printed to Serial). A future improvement: buffer a few and send later.</details>
+<details><summary>Why does energy_kwh still increase while offline?</summary>Energy is calculated on the device with millis(), independent of the network, so the total stays correct when MQTT returns.</details>
+<details><summary>Why <code>unsigned long</code> and <code>now - last</code>?</summary>millis() overflows after ~49 days; unsigned subtraction still gives the right difference after the wrap.</details>
+</section>
+
 </main></body></html>

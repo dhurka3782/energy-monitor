@@ -38,6 +38,52 @@ Legend: `[x]` done · `[ ]` pending · 📘 = learn section (same ID in `learn/*
 - [x] **S14** README, architecture diagram, `docs/testing.md`
 - [x] **S15** Git committed locally (push waiting for your OK: origin = BatteryTwin_AI.git)
 
+## Phase 5 — LinkedIn / portfolio boost (added 2026-12-21)
+Priority order. Each step also gets a learn section (CLAUDE.md rule).
+- [ ] **S16** Demo GIF (~20 s: move pot -> FAULT -> fault log) at the top of README + `docs/demo.gif`
+- [x] **S17** GitHub Actions CI: backend tests + `pnpm build`, badge in README (turns green after first push, S15b) — 📘 learn/python.html#s17
+- [ ] **S18** `backend/simulate.py`: publishes fake readings to MQTT so the dashboard works without Wokwi
+- [ ] **S19** Docker: `docker compose up` runs backend + frontend + Mosquitto together
+- [ ] **S20** Deploy: backend (Render/Railway) + frontend (Vercel), "demo data mode" for the live link, link in README
+- [ ] **S21** More tests: backend edge cases + frontend tests (Vitest)
+- [ ] **S22** Fault alerts (Telegram or email) when status turns FAULT
+- [ ] **S23** API key auth on the backend REST/WebSocket
+- [ ] **S24** Real hardware photo/video (real ESP32 + pots) for the README, if hardware is available
+- [ ] **S25** LinkedIn post: title, GIF, 3 bullets, bug story (floating ADC pin), "simulation only" honesty, GitHub link
+- [ ] **S15b** (you decide) Push to GitHub. `origin` is `BatteryTwin_AI.git`: confirm the repo or give a new URL
+
+## Phase 6 — Code features to implement (added 2026-12-21)
+**Firmware (C/C++)**
+- [x] **S26** Non-blocking Wi-Fi/MQTT auto-reconnect in `loop()`; `pio run` SUCCESS. (you) test in Wokwi: stop the broker/network, LED must still follow the pots — 📘 learn/cpp.html#s26
+- [ ] **S27** Configurable fault limits: backend sends new limits over an MQTT `.../config` topic, ESP32 subscribes
+- [ ] **S28** Moving average / noise filter on ADC readings
+- [ ] **S29** Fault hysteresis (avoid FAULT/NORMAL flicker near the limit)
+- [ ] **S30** Buzzer or 2nd LED (warning vs fault) + MQTT last-will "device offline" message
+
+**Backend (Python)**
+- [ ] **S31** Device offline detection (no data for N s) exposed in `/api/status` and WebSocket
+- [ ] **S32** `/api/stats` (min/max/avg, kWh today, fault count) and `/api/faults` endpoints
+- [ ] **S33** Query history by range from SQLite (`/api/history?from=&to=&limit=`)
+- [ ] **S34** CSV export `/api/export.csv`
+- [ ] **S35** Anomaly detection (z-score or rolling mean) for early warning before a hard fault
+- [ ] **S36** Cost estimate (kWh x tariff, tariff from env var)
+- [ ] **S37** Structured logging, `/health` endpoint, settings via `pydantic-settings`
+- [ ] **S38** Type hints everywhere + `ruff` lint in CI
+
+## Phase 7 — Dashboard UI enhancements (added 2026-12-21)
+- [ ] **S39** Light/dark theme toggle (remember choice in `localStorage`)
+- [ ] **S40** Time-range selector for the chart (1 min / 5 min / 1 h) using the history API
+- [ ] **S41** Toast + optional sound alert on a new FAULT; browser notification
+- [ ] **S42** Offline banner and skeleton loaders (instead of empty cards while waiting)
+- [ ] **S43** Click a fault row to highlight that point on the chart
+- [ ] **S44** Download CSV button and "copy latest JSON" button
+- [ ] **S45** Cost card (kWh x tariff) and kWh-per-hour bar chart
+- [ ] **S46** Editable fault limits form (sends to backend, ties to S27)
+- [ ] **S47** Pause/resume live updates and freeze chart on hover
+- [ ] **S48** Accessibility pass (aria labels, keyboard focus, contrast) + Lighthouse score screenshot for README
+- [ ] **S49** Mobile layout polish and PWA (installable, offline shell)
+- [ ] **S50** Multi-device support: device selector (topic per device) for a more "real" product feel
+
 ## ▶ NEXT UP (analysis, 2026-12-21)
 Code for S1–S12 is finished. Nothing new to write until the three "(you)" runs below are done, because they prove the pipeline works end-to-end. Do them in this order:
 

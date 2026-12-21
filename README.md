@@ -1,4 +1,6 @@
 # Smart Energy Monitoring & Fault Detection System
+[![CI](https://github.com/dhurka3782/BatteryTwin_AI/actions/workflows/ci.yml/badge.svg)](https://github.com/dhurka3782/BatteryTwin_AI/actions/workflows/ci.yml)
+
 ESP32 (C++) → MQTT → Python FastAPI → React dashboard. Simulation only (Wokwi).
 See [TODO.md](TODO.md) for progress and [learn/index.html](learn/index.html) for study notes.
 

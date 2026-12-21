@@ -34,26 +34,31 @@ unsigned long lastPublish = 0;
 unsigned long previousEnergyTime = 0;
 float energyKWh = 0;
 
-void connectWiFi() {
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
-  Serial.print("Connecting to WiFi");
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(500);
-    Serial.print(".");
-  }
-  Serial.println("\nWiFi connected");
-}
+// ---- Reconnect (non-blocking) ----
+const unsigned long RETRY_INTERVAL_MS = 5000;   // wait between connection attempts
+unsigned long lastWiFiTry = 0;
+unsigned long lastMqttTry = 0;
 
-void connectMQTT() {
-  while (!mqtt.connected()) {
-    Serial.println("Connecting MQTT...");
-    String clientId = "EnergyMonitor-" + String((uint32_t)ESP.getEfuseMac(), HEX);
-    if (mqtt.connect(clientId.c_str())) {
-      Serial.println("MQTT connected");
-    } else {
-      Serial.println("MQTT failed, retry in 2s");
-      delay(2000);
+// Called every loop(). Never blocks, so sensing + LED keep working while offline.
+void ensureConnected() {
+  unsigned long now = millis();
+
+  if (WiFi.status() != WL_CONNECTED) {
+    if (now - lastWiFiTry >= RETRY_INTERVAL_MS) {
+      lastWiFiTry = now;
+      Serial.println("WiFi down, reconnecting...");
+      WiFi.disconnect();
+      WiFi.begin(WIFI_SSID, WIFI_PASS);
     }
+    return;                                      // no Wi-Fi -> MQTT cannot work
+  }
+
+  if (!mqtt.connected() && now - lastMqttTry >= RETRY_INTERVAL_MS) {
+    lastMqttTry = now;
+    Serial.println("MQTT down, reconnecting...");
+    String clientId = "EnergyMonitor-" + String((uint32_t)ESP.getEfuseMac(), HEX);
+    if (mqtt.connect(clientId.c_str())) Serial.println("MQTT connected");
+    else Serial.printf("MQTT failed, rc=%d\n", mqtt.state());
   }
 }
 
@@ -61,13 +66,12 @@ void setup() {
   Serial.begin(115200);
   pinMode(LED_PIN, OUTPUT);
   analogReadResolution(12);          // ADC range 0..4095
-  connectWiFi();
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
+  WiFi.begin(WIFI_SSID, WIFI_PASS);  // start connecting; ensureConnected() handles retries
 }
 
 void loop() {
-  if (WiFi.status() != WL_CONNECTED) connectWiFi();
-  if (!mqtt.connected())             connectMQTT();
+  ensureConnected();
   mqtt.loop();
 
   // Non-blocking timer: publish every 2 s without delay()
@@ -101,7 +105,7 @@ void loop() {
              voltage, current, power, energyKWh,
              fault ? "FAULT" : "NORMAL", now);
 
-    mqtt.publish(MQTT_TOPIC, payload);
+    if (mqtt.connected()) mqtt.publish(MQTT_TOPIC, payload);   // offline: skip, keep measuring
     Serial.println(payload);
   }
 }
