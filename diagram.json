@@ -10,10 +10,10 @@
   "connections": [
     ["esp:3V3", "pot1:VCC", "red", []],
     ["esp:GND.1", "pot1:GND", "black", []],
-    ["esp:34", "pot1:SIG", "green", []],
+    ["esp:D34", "pot1:SIG", "green", []],
     ["esp:3V3", "pot2:VCC", "red", []],
     ["esp:GND.1", "pot2:GND", "black", []],
-    ["esp:35", "pot2:SIG", "blue", []]
+    ["esp:D35", "pot2:SIG", "blue", []]
   ],
   "dependencies": {}
 }

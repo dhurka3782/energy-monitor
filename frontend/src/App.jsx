@@ -9,7 +9,7 @@ import "@fontsource-variable/space-grotesk";
 import "@fontsource-variable/jetbrains-mono";
 import "./App.css";
 
-const HOST = "localhost:8000";
+const HOST = import.meta.env.VITE_API_HOST || "localhost:8000";
 const API = `http://${HOST}`;
 const WS_URL = `ws://${HOST}/ws/live`;
 const MAX_POINTS = 40;

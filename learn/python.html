@@ -143,4 +143,29 @@ def test_message_flow_and_api():
 <details><summary>The test passes but the dashboard shows nothing. Why?</summary>Tests use fake data. They do not prove that the topic matches between firmware and backend, or that Wokwi is running. That is what S5b/S9b/S13 check.</details>
 <details><summary>Which cases did we not test yet?</summary>Real MQTT broker, history limit of 100 (<code>deque maxlen</code>), WebSocket when status is WAITING. Good practice exercises.</details>
 </section>
+<section class="card" id="s9p"><h2>S9p &middot; Polish: SQLite history + WebSocket push on change <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>History lived only in a <code>deque</code> in RAM, so every backend restart lost it. The WebSocket also resent the same reading every second. Now data is stored on disk and pushed only when new.</p>
+<h3>Key points</h3>
+<ul>
+<li><b>SQLite</b> is a database in one file (<code>energy.db</code>), built into Python (<code>import sqlite3</code>), no server to install.</li>
+<li>paho calls <code>on_message</code> in a <b>background thread</b>, so we use <code>check_same_thread=False</code> and a <code>threading.Lock</code> around DB writes.</li>
+<li>On startup <code>load_history()</code> refills the <code>deque</code> from the last 100 rows. Tests set <code>DB_PATH=:memory:</code> so they never touch real data.</li>
+<li>WebSocket loop remembers <code>received_at</code> of the last sent reading and sends only when it changes.</li>
+<li>Frontend host is now <code>import.meta.env.VITE_API_HOST</code> (Vite reads <code>VITE_*</code> variables from <code>.env</code>).</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>db = sqlite3.connect(DB_PATH, check_same_thread=False)
+with db_lock:
+    db.execute("INSERT INTO readings (...) VALUES (...)", values)
+    db.commit()
+
+if current != last_sent:          # new reading only
+    await websocket.send_json(dict(latest_data))</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why a lock around the database?</summary>Two threads (paho and FastAPI) could use the same connection at once. The lock makes them take turns.</details>
+<details><summary>Why delete old rows?</summary>Without it the file grows forever. We keep the newest 1000.</details>
+<details><summary>Why still send once right when a dashboard connects?</summary>Otherwise a new browser would show nothing until the next reading (up to 2 s).</details>
+</section>
+
 </main></body></html>

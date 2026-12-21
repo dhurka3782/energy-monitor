@@ -1,5 +1,7 @@
 """Run: venv\\Scripts\\python test_backend.py"""
 import json
+import os
+os.environ["DB_PATH"] = ":memory:"  # never touch the real energy.db
 from fastapi.testclient import TestClient
 import main
 

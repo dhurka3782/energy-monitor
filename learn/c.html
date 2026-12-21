@@ -107,6 +107,26 @@ digitalWrite(LED_PIN, fault ? HIGH : LOW);</code></pre>
 <details><summary>Why check on the device, not only in Python?</summary>Safety logic must keep working if Wi-Fi/server fails.</details>
 </section>
 
+<section class="card" id="s13"><h2>S13 &middot; End-to-end test + the pin-name bug <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>Code that compiles is not proof it works. We ran all three parts together (Wokwi &rarr; MQTT &rarr; FastAPI &rarr; React) and moved the pots to hit every fault rule. This test also caught a real bug.</p>
+<h3>Key points</h3>
+<ul>
+<li><b>Symptom:</b> readings wandered by themselves and never reached FAULT. <b>Cause:</b> <code>diagram.json</code> wired SIG to <code>esp:34</code>, but the devkit-v1 pins are named <code>D34</code>/<code>D35</code>. Wokwi silently ignored the wire, so the ADC pin was <em>floating</em> and read random noise.</li>
+<li>A floating input is never "0". It picks up noise, so always check the wire is really drawn (green/blue lines to the pots).</li>
+<li>Pot to value: voltage = 180 + pot&times;80 V (FAULT below 25 % or above 87.5 %). Current = pot&times;8 A (FAULT above 62.5 %).</li>
+<li>Wokwi pauses when its tab is hidden, so the dashboard shows "No new data". Keep the simulator tab visible.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>["esp:D34", "pot1:SIG", "green", []],   // was "esp:34" (ignored!)
+["esp:D35", "pot2:SIG", "blue",  []]    // was "esp:35"</code></pre>
+<p>Results: 260 V and 252 V FAULT, 193.9 V FAULT, 6.52 A FAULT, 222&ndash;239 V with 0 A NORMAL. Table in <code>docs/testing.md</code>.</p>
+<h3>Q&amp;A</h3>
+<details><summary>Why did the values change when nobody touched the pots?</summary>The SIG wire was not connected, so the ADC input floated and measured noise from the 3.3 V and GND wires nearby.</details>
+<details><summary>Why did Wokwi not show an error for the bad pin name?</summary>It treats an unknown pin as "no connection" and just skips the wire. Always look at the picture after editing diagram.json.</details>
+<details><summary>Which pot position gives a current FAULT?</summary>Above about 62.5 % because 5 A / 8 A = 0.625.</details>
+</section>
+
 <section class="card" id="s-more"><h2>Coming later in C <span class="badge pending">pending</span></h2>
 <p>Pointers and <code>const char*</code>, char arrays and <code>snprintf</code> (we use them in S5, explained in the C++ page), bit operations if we add registers.</p>
 </section>

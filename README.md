@@ -2,10 +2,19 @@
 ESP32 (C++) → MQTT → Python FastAPI → React dashboard. Simulation only (Wokwi).
 See [TODO.md](TODO.md) for progress and [learn/index.html](learn/index.html) for study notes.
 
-## Run firmware
-`pio run`, then F1 → **Wokwi: Start Simulator** (Wokwi VS Code extension).
+## Prerequisites
+VS Code with the **PlatformIO** and **Wokwi** extensions (Wokwi needs a free community license), Python 3.10+, Node.js with **pnpm**.
 
-## Run backend
+## Run everything (3 terminals, PowerShell, from the repo root)
+Start in this order. Keep all three running.
+
+**1. Firmware / simulator**
+```
+pio run
+```
+Then F1 -> **Wokwi: Start Simulator**. The Serial log should show `MQTT connected` and a JSON line every 2 s. Keep the simulator tab visible: Wokwi pauses when its tab is hidden.
+
+**2. Backend** (first time: create the venv and install)
 ```
 cd backend
 python -m venv venv
@@ -13,14 +22,38 @@ venv\Scripts\activate
 pip install -r requirements.txt
 uvicorn main:app --reload
 ```
-Docs: http://localhost:8000/docs  ·  Set `MQTT_TOPIC` env var if you changed the topic.
+Check: http://localhost:8000/api/latest shows real data (not `WAITING`), API docs at http://localhost:8000/docs. Set the `MQTT_TOPIC` env var if you changed the topic in `firmware/main.cpp`.
 
-## Run frontend
+**3. Frontend**
 ```
 cd frontend
 pnpm install
 pnpm dev
 ```
+Open http://localhost:5173. The badge should say Connected and the cards update live.
+
+## Try the fault detection
+Click a potentiometer in Wokwi and drag its slider.
+
+| Pot | Maps to | FAULT when |
+|---|---|---|
+| Voltage (GPIO 34) | 180 to 260 V | below 25 % (< 200 V) or above 87.5 % (> 250 V) |
+| Current (GPIO 35) | 0 to 8 A | above 62.5 % (> 5 A) |
+
+The on-board LED (GPIO 2) lights on FAULT and the dashboard banner turns red.
+
+## Options
+- **History persists:** readings are saved in `backend/energy.db` (SQLite, git-ignored), so the last 100 reload after a backend restart. Change the file with `DB_PATH`.
+- **Other backend host:** copy `frontend/.env.example` to `frontend/.env` and set `VITE_API_HOST`.
+- **Private MQTT broker (optional):** `docker compose up -d` starts Mosquitto on port 1883 (`broker/mosquitto.conf`). Run the backend with `MQTT_HOST=localhost`. The Wokwi simulator cannot reach `localhost` without the Wokwi private gateway (paid), so the simulator keeps using the public broker; use the private one with real hardware.
+
+## Troubleshooting
+- `/api/latest` says `WAITING`: simulator is stopped or paused, or the topic differs between firmware and backend.
+- Readings change without touching the pots: SIG wires not connected. In `diagram.json` the pins must be `esp:D34` / `esp:D35`.
+- Dashboard says "No new data": same as the first case, bring the simulator tab to the front.
+
+## Dashboard
+![dashboard](docs/dashboard.png)
 
 ## Architecture
 ![data flow](learn/img/dataflow.svg)
