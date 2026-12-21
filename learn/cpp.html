@@ -122,4 +122,96 @@ if (mqtt.connected()) mqtt.publish(MQTT_TOPIC, payload);</code></pre>
 <details><summary>Why <code>unsigned long</code> and <code>now - last</code>?</summary>millis() overflows after ~49 days; unsigned subtraction still gives the right difference after the wrap.</details>
 </section>
 
+
+<section class="card" id="s27"><h2>S27 &middot; Remote fault limits over MQTT <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>Limits were <code>const</code> numbers: to change them you had to edit code and re-flash. Now the backend can send new limits and the ESP32 applies them immediately. This is how real devices get "remote configuration".</p>
+<h3>Key points</h3>
+<ul>
+<li>Two-way MQTT: the device <b>publishes</b> telemetry and <b>subscribes</b> to <code>.../config</code>. <code>mqtt.setCallback(onMqttMessage)</code> runs when a message arrives (<code>mqtt.loop()</code> triggers it).</li>
+<li>Limits changed from <code>const float</code> to plain <code>float</code> (a <b>global variable</b>) because they must change at runtime.</li>
+<li>No JSON library: <code>readNumber()</code> uses <code>strstr</code> to find <code>"key"</code>, then <code>atof</code> after the colon. Fine for tiny known messages (pointers + C strings).</li>
+<li><b>Never trust remote input</b>: values outside sane ranges (e.g. low &ge; high) are rejected with "Config rejected".</li>
+<li>Backend publishes with <code>retain=True</code>, so a device that boots later still receives the last limits.</li>
+<li>Message copied into <code>char text[200]</code> and a <code>\0</code> added, because MQTT payload is bytes without a terminator.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>void onMqttMessage(char* topic, byte* payload, unsigned int length) {
+  char text[200];
+  if (length &gt;= sizeof(text)) return;     // too big
+  memcpy(text, payload, length);
+  text[length] = '\0';                    // make it a C string
+  readNumber(text, "low_voltage", lo);
+  if (lo &lt; 100 || hi &gt; 300 || lo &gt;= hi) return;   // validate!
+  lowVoltage = lo; highVoltage = hi; maxCurrent = amp;
+}</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why does the callback get <code>byte*</code> and a length?</summary>MQTT payload is raw bytes, not text. There is no \0 at the end, so you need the length.</details>
+<details><summary>Why validate on the device when the backend already validates?</summary>Defence in depth: anyone on the public broker can publish to the topic. The device must protect itself.</details>
+<details><summary>What is a retained message?</summary>The broker stores the last message of a topic and gives it to every new subscriber immediately.</details>
+</section>
+
+<section class="card" id="s28"><h2>S28 &middot; Moving average filter <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>A real ADC is noisy: two reads of the same pot differ by a few counts, so voltage jumps around. Averaging the last N samples smooths noise. In S13 we saw a floating pin read pure noise; a filter helps with small noise, not with wiring bugs.</p>
+<h3>Key points</h3>
+<ul>
+<li>Sample every 100 ms, publish every 2 s: the published value is the average of the last 10 samples (1 s window).</li>
+<li><b>Ring buffer</b>: an array of fixed size where the write index wraps with <code>% FILTER_N</code>, overwriting the oldest value. No dynamic memory.</li>
+<li>Keep a running <code>sum</code>: subtract the value being overwritten, add the new one. O(1) per sample, no loop.</li>
+<li><code>struct</code> with methods = a tiny class (C++ idea). <code>const</code> method <code>value()</code> does not modify the object.</li>
+<li>Trade-off: bigger N = smoother but slower to react.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>void add(int v) {
+  if (count == FILTER_N) sum -= buf[next];   // drop oldest
+  else count++;
+  buf[next] = v;  sum += v;
+  next = (next + 1) % FILTER_N;               // wrap around
+}
+float value() const { return count ? (float)sum / count : 0.0f; }</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why a ring buffer instead of shifting the array?</summary>Shifting copies N values every sample. A ring buffer just moves an index.</details>
+<details><summary>Why cast <code>(float)sum</code>?</summary>sum and count are integers; integer division would drop the decimals.</details>
+<details><summary>Downside of averaging?</summary>Delay: a real sudden fault shows up gradually over the window. 1 s is fine here.</details>
+</section>
+
+<section class="card" id="s29"><h2>S29 &middot; Fault hysteresis <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>If voltage hovers at 250 V, plain "&gt; 250" flips FAULT/NORMAL every reading: LED blinks, dashboard logs many faults, alerts spam. Hysteresis uses two thresholds: go into FAULT at the limit, leave it only after coming back a margin inside.</p>
+<img class="fig" src="img/hysteresis.svg" alt="Fault hysteresis">
+<h3>Key points</h3>
+<ul>
+<li><code>fault</code> became a <b>global</b> that remembers the last state (the logic needs memory).</li>
+<li>Enter: <code>outOfRange</code>. Exit: <code>backInside</code> = within limits by 3 V / 0.2 A.</li>
+<li>Same idea as a home thermostat or a Schmitt trigger.</li>
+<li>Test in Wokwi: slowly move pot 1 around 250 V; FAULT must stay on until about 247 V.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>if (!fault && outOfRange)      fault = true;    // enter at the limit
+else if (fault && backInside)  fault = false;   // leave only with margin</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why not just average more?</summary>Averaging smooths noise but a value sitting exactly at the limit still flips. Hysteresis fixes the decision, not the signal.</details>
+<details><summary>Where else is hysteresis used?</summary>Thermostats, fridge compressors, battery low-voltage cutoffs.</details>
+</section>
+
+<section class="card" id="s30"><h2>S30 &middot; Warning LED + last-will "offline" <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>Two safety ideas: (1) a <b>warning</b> before a fault (yellow LED on GPIO 4 lights when a value is within 10 V / 0.5 A of a limit); (2) the broker tells everyone when the device dies, using MQTT <b>Last Will and Testament</b> (LWT).</p>
+<h3>Key points</h3>
+<ul>
+<li>Wokwi: <code>diagram.json</code> got <code>wokwi-led</code> (yellow) + 220 &Omega; resistor on <code>esp:D4</code>. The resistor limits current so the LED does not burn (LED needs a series resistor).</li>
+<li>LWT: given in <code>mqtt.connect(id, user, pass, willTopic, qos, retain, willMessage)</code>. If the connection drops without a clean goodbye, the <b>broker</b> publishes "offline" for us.</li>
+<li>After connecting the device publishes retained "online" to the same status topic.</li>
+<li>Backend subscribes to <code>.../status</code> and exposes it in <code>/api/status</code> (S31).</li>
+<li>Buzzer not added: a second LED covers the idea without extra parts.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>mqtt.connect(clientId.c_str(), nullptr, nullptr,
+             MQTT_TOPIC_STATUS, 1, true, "offline");  // will: topic, qos, retain, text
+mqtt.publish(MQTT_TOPIC_STATUS, "online", true);       // retained</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why can the device not publish "offline" itself?</summary>If power is cut or Wi-Fi dies, it has no chance. The broker notices the lost keep-alive and sends the will.</details>
+<details><summary>Why a resistor with the LED?</summary>An LED has almost no resistance; without a resistor too much current flows and it burns out (and can hurt the GPIO).</details>
+</section>
 </main></body></html>

@@ -77,6 +77,19 @@ The on-board LED (GPIO 2) lights on FAULT and the dashboard banner turns red.
 ```
 Fault if voltage < 200 V or > 250 V, or current > 5 A.
 
+## API
+| Endpoint | What |
+|---|---|
+| `GET /health` | liveness + MQTT state (no auth) |
+| `GET /api/latest`, `/api/status` | newest reading; online/offline |
+| `GET /api/history?from=&to=&limit=` | readings from SQLite (no params = last 100 in memory) |
+| `GET /api/stats`, `/api/faults` | min/max/avg, kWh, cost, fault events |
+| `GET /api/export.csv` | CSV download |
+| `GET/POST /api/limits` | read / change fault limits (sent to the ESP32 over MQTT) |
+| `WS /ws/live` | live readings (+ `online`, `warning`) |
+
+Extra settings: `TARIFF_PER_KWH`, `CURRENCY`, `OFFLINE_AFTER_S`, `MAX_ROWS`, `LOG_LEVEL` (see [.env.example](.env.example)). Lint: `cd backend; ruff check .`
+
 ## Tests
 ```
 cd backend

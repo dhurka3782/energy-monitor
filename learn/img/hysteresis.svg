@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 260" font-family="sans-serif" font-size="13">
+<rect width="640" height="260" fill="#fff"/>
+<text x="320" y="20" text-anchor="middle" font-weight="bold">Hysteresis: why the LED stops flickering</text>
+<line x1="40" y1="60" x2="600" y2="60" stroke="#d33" stroke-dasharray="6 4"/>
+<text x="46" y="54" fill="#d33">limit 250 V (enter FAULT above this)</text>
+<line x1="40" y1="95" x2="600" y2="95" stroke="#2a7" stroke-dasharray="6 4"/>
+<text x="46" y="112" fill="#2a7">back-to-normal line 247 V (limit - 3 V)</text>
+<polyline fill="none" stroke="#36c" stroke-width="2.5" points="40,140 100,120 160,90 200,62 230,50 260,70 290,58 320,52 350,76 380,90 420,100 470,130 540,150 600,160"/>
+<rect x="215" y="195" width="165" height="26" fill="#fdd" stroke="#d33"/><text x="297" y="213" text-anchor="middle">FAULT stays ON</text>
+<rect x="40" y="195" width="165" height="26" fill="#dfd" stroke="#2a7"/><text x="122" y="213" text-anchor="middle">NORMAL</text>
+<rect x="390" y="195" width="165" height="26" fill="#dfd" stroke="#2a7"/><text x="472" y="213" text-anchor="middle">NORMAL again</text>
+<text x="320" y="245" text-anchor="middle" fill="#555">Without the 2 lines, the dips at x=260 and x=350 would blink the LED.</text>
+</svg>

@@ -55,20 +55,20 @@ Priority order. Each step also gets a learn section (CLAUDE.md rule).
 ## Phase 6 — Code features to implement (added 2026-12-21)
 **Firmware (C/C++)**
 - [x] **S26** Non-blocking Wi-Fi/MQTT auto-reconnect in `loop()`; `pio run` SUCCESS. (you) test in Wokwi: stop the broker/network, LED must still follow the pots — 📘 learn/cpp.html#s26
-- [ ] **S27** Configurable fault limits: backend sends new limits over an MQTT `.../config` topic, ESP32 subscribes
-- [ ] **S28** Moving average / noise filter on ADC readings
-- [ ] **S29** Fault hysteresis (avoid FAULT/NORMAL flicker near the limit)
-- [ ] **S30** Buzzer or 2nd LED (warning vs fault) + MQTT last-will "device offline" message
+- [x] **S27** Configurable fault limits: backend sends new limits over an MQTT `.../config` topic, ESP32 subscribes — `/api/limits` POST publishes retained config; firmware validates (you: test in Wokwi) — 📘 learn/cpp.html#s27
+- [x] **S28** Moving average / noise filter on ADC readings — 10-sample ring-buffer average — 📘 learn/cpp.html#s28
+- [x] **S29** Fault hysteresis (avoid FAULT/NORMAL flicker near the limit) — enter at limit, leave 3 V / 0.2 A inside — 📘 learn/cpp.html#s29
+- [x] **S30** Buzzer or 2nd LED (warning vs fault) + MQTT last-will "device offline" message — yellow warning LED on GPIO 4 (diagram.json) + MQTT last-will; buzzer skipped — 📘 learn/cpp.html#s30
 
 **Backend (Python)**
-- [ ] **S31** Device offline detection (no data for N s) exposed in `/api/status` and WebSocket
-- [ ] **S32** `/api/stats` (min/max/avg, kWh today, fault count) and `/api/faults` endpoints
-- [ ] **S33** Query history by range from SQLite (`/api/history?from=&to=&limit=`)
-- [ ] **S34** CSV export `/api/export.csv`
-- [ ] **S35** Anomaly detection (z-score or rolling mean) for early warning before a hard fault
-- [ ] **S36** Cost estimate (kWh x tariff, tariff from env var)
-- [ ] **S37** Structured logging, `/health` endpoint, settings via `pydantic-settings`
-- [ ] **S38** Type hints everywhere + `ruff` lint in CI
+- [x] **S31** Device offline detection (no data for N s) exposed in `/api/status` and WebSocket — `/api/status`, `online` in WebSocket — 📘 learn/python.html#s31
+- [x] **S32** `/api/stats` (min/max/avg, kWh today, fault count) and `/api/faults` endpoints — `/api/stats`, `/api/faults` — 📘 learn/python.html#s32
+- [x] **S33** Query history by range from SQLite (`/api/history?from=&to=&limit=`) — `/api/history?from=&to=&limit=` from SQLite — 📘 learn/python.html#s33
+- [x] **S34** CSV export `/api/export.csv` — `/api/export.csv` — 📘 learn/python.html#s34
+- [x] **S35** Anomaly detection (z-score or rolling mean) for early warning before a hard fault — z-score `warning` field — 📘 learn/python.html#s35
+- [x] **S36** Cost estimate (kWh x tariff, tariff from env var) — tariff via `TARIFF_PER_KWH` (in `/api/stats`) — 📘 learn/python.html#s36
+- [x] **S37** Structured logging, `/health` endpoint, settings via `pydantic-settings` — logging, `/health`, `pydantic-settings` — 📘 learn/python.html#s37
+- [x] **S38** Type hints everywhere + `ruff` lint in CI — type hints, `ruff` in CI — 📘 learn/python.html#s38
 
 ## Phase 7 — Dashboard UI enhancements (added 2026-12-21)
 - [ ] **S39** Light/dark theme toggle (remember choice in `localStorage`)

@@ -334,4 +334,156 @@ else:
 <details><summary>Why is demo mode honest to show?</summary>Label it "demo data" in the README/post. Pretending it is a live device would be misleading.</details>
 <details><summary>Why VITE_ variables at build time?</summary>Vite replaces them in the JS bundle during the build; changing them later needs a rebuild.</details>
 </section>
+
+<section class="card" id="s31"><h2>S31 &middot; Device offline detection <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>If the ESP32 dies, the backend would keep showing the last value forever, looking healthy. "No news" must be treated as a problem.</p>
+<h3>Key points</h3>
+<ul>
+<li><code>/api/status</code> returns <code>online</code>, <code>last_seen_s</code>, <code>device_status</code> (from the LWT). Offline = no data for <code>OFFLINE_AFTER_S</code> (default 10 s) <b>or</b> LWT says "offline".</li>
+<li>WebSocket messages now include <code>online</code>. The loop also sends when <code>online</code> flips, so the dashboard learns about an outage even though no reading arrives.</li>
+<li>Time maths: <code>datetime.now(timezone.utc) - datetime.fromisoformat(received_at)</code>.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>online = age is not None and age &lt;= settings.offline_after_s and device["lwt"] != "offline"
+if current != last_sent or online != last_online:   # new reading OR state change
+    await websocket.send_json(message())</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why two signals (timeout and LWT)?</summary>LWT is instant but depends on the broker; the timeout also catches a device that is connected but stuck.</details>
+<details><summary>Why include <code>online</code> in each WebSocket message?</summary>The frontend (S42) can show an offline banner without extra requests.</details>
+</section>
+
+<section class="card" id="s32"><h2>S32 &middot; /api/stats and /api/faults <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>The dashboard shows live numbers; people also want a summary: min/max/avg, kWh today, how many faults.</p>
+<h3>Key points</h3>
+<ul>
+<li>Data comes from SQLite via <code>query_readings(start, end, limit)</code>. Default range = today (UTC).</li>
+<li><b>kWh with reboots</b>: sum of positive increases; if the counter drops, the ESP32 restarted at 0, so add the new value.</li>
+<li><b>Fault events</b> = transitions into FAULT, not rows. Ten FAULT rows in a row = 1 event.</li>
+<li>Retention is now 20,000 rows (<code>MAX_ROWS</code>), enough for about 11 h.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>def kwh_between(rows):
+    for prev, cur in zip(rows, rows[1:], strict=False):
+        delta = cur["energy_kwh"] - prev["energy_kwh"]
+        total += delta if delta &gt;= 0 else cur["energy_kwh"]   # drop = reboot</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why count transitions?</summary>Otherwise a fault lasting a minute would count 30 times.</details>
+<details><summary>Why is "today" in UTC?</summary>Server time zones differ; UTC is predictable. Pass <code>?from=</code> for your own day.</details>
+</section>
+
+<section class="card" id="s33"><h2>S33 &middot; History by range (SQLite) <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>The in-memory deque only holds 100 readings. Charts for 5 min / 1 h need more, and from the database.</p>
+<h3>Key points</h3>
+<ul>
+<li><code>/api/history?from=&amp;to=&amp;limit=</code>. No parameters = old fast path (deque), so the frontend keeps working.</li>
+<li>ISO time strings in UTC sort correctly as text, so SQL <code>received_at &gt;= ?</code> works. An index on <code>received_at</code> keeps it fast.</li>
+<li>Always use <b>?</b> placeholders, never paste user text into SQL (SQL injection).</li>
+<li>A <code>+</code> in a URL query becomes a space; <code>parse_time</code> turns it back. Bad time = HTTP 422.</li>
+<li>With <code>limit</code> you get the <b>newest</b> N rows of the range, returned oldest-first for charting.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>sql += " AND received_at &gt;= ?"
+args.append(start)
+db.execute(sql, args)          # values are bound by sqlite, never string-pasted</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>What is SQL injection?</summary>If you build SQL with user text, input like <code>x; DROP TABLE readings</code> could run. Placeholders prevent it.</details>
+<details><summary>Why <code>from_</code> with alias?</summary><code>from</code> is a Python keyword, so the argument is named <code>from_</code> and exposed as <code>from</code>.</details>
+</section>
+
+<section class="card" id="s34"><h2>S34 &middot; CSV export <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>Engineers open data in Excel. <code>/api/export.csv</code> returns the readings (optionally <code>from</code>/<code>to</code>) as a download.</p>
+<h3>Key points</h3>
+<ul>
+<li>Python <code>csv.writer</code> into an in-memory <code>io.StringIO</code>, then a FastAPI <code>Response</code> with <code>media_type="text/csv"</code>.</li>
+<li><code>Content-Disposition: attachment</code> makes the browser save a file.</li>
+<li>With an API key, a plain link cannot send the header: the frontend must use <code>fetch</code> and save the blob (S44).</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>writer = csv.writer(out)
+writer.writerow(COLS)
+return Response(out.getvalue(), media_type="text/csv",
+                headers={"Content-Disposition": 'attachment; filename="energy-readings.csv"'})</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why StringIO?</summary>csv.writer needs a file-like object; StringIO is a file that lives in memory.</details>
+<details><summary>Why not build the CSV with string joins?</summary>Commas or quotes inside values would break the format; csv.writer escapes correctly.</details>
+</section>
+
+<section class="card" id="s35"><h2>S35 &middot; Anomaly detection (early warning) <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>A FAULT only appears after the limit is crossed. A sudden jump (e.g. 230 V to 215 V) is still "normal" but suspicious: warn early.</p>
+<h3>Key points</h3>
+<ul>
+<li><b>z-score</b> = (value - mean) / standard deviation, over the last 30 readings. |z| &gt; 3 means "very unusual".</li>
+<li>Std has a <b>floor</b> (1 V, 0.1 A): in a very steady signal tiny std would make every wiggle look like an anomaly.</li>
+<li>Needs at least 10 readings of history. Only checks NORMAL readings (FAULT is already loud).</li>
+<li>Result is added to the reading as <code>warning</code> (text or <code>null</code>); it is not stored in SQLite.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>std = max(pstdev(values), MIN_STD[key])
+z = (reading[key] - mean(values)) / std
+if abs(z) &gt; Z_LIMIT: return f"Unusual {key}: ..." </code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why 3?</summary>For bell-shaped data, 99.7% of values are within 3 std, so beyond that is rare.</details>
+<details><summary>Limits of this method?</summary>A slow drift is not flagged (the mean moves with it), and a noisy signal hides real jumps.</details>
+</section>
+
+<section class="card" id="s36"><h2>S36 &middot; Cost estimate <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>kWh means little to normal people; money does. cost = kWh &times; tariff.</p>
+<h3>Key points</h3>
+<ul>
+<li><code>TARIFF_PER_KWH</code> and <code>CURRENCY</code> are settings (env vars), because prices differ per country and change.</li>
+<li>Returned inside <code>/api/stats</code>: <code>kwh</code>, <code>cost</code>, <code>tariff_per_kwh</code>, <code>currency</code>.</li>
+<li>Reminder: the energy is simulated DC (P = V&times;I), so the cost is only a demo.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>"kwh": round(kwh, 6),
+"cost": round(kwh * settings.tariff_per_kwh, 4),</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why not hard-code the tariff?</summary>Config belongs outside code: change it without redeploying.</details>
+<details><summary>Why round?</summary>Floating point gives long ugly decimals (0.30000000000000004).</details>
+</section>
+
+<section class="card" id="s37"><h2>S37 &middot; Logging, /health, pydantic-settings <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>Production code needs (1) timestamps and levels in logs instead of <code>print</code>, (2) a health endpoint for Docker/Render to check, (3) typed validated configuration.</p>
+<h3>Key points</h3>
+<ul>
+<li><code>logging</code>: <code>log.info/warning/error</code>; level from <code>LOG_LEVEL</code>.</li>
+<li><code>/health</code> (no auth) returns status, MQTT connected, demo mode. Hosting platforms ping it.</li>
+<li><code>class Settings(BaseSettings)</code>: fields with types and defaults; values come from environment variables or a <code>.env</code> file. A wrong type (e.g. <code>MQTT_PORT=abc</code>) fails at startup with a clear error.</li>
+<li>Env var names match field names case-insensitively (<code>mqtt_host</code> = <code>MQTT_HOST</code>).</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    mqtt_port: int = 1883
+    demo_mode: bool = False        # DEMO_MODE=1 -&gt; True</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why logging instead of print?</summary>Levels (debug/info/error), timestamps, and you can redirect or filter output without editing code.</details>
+<details><summary>Why validate settings at startup?</summary>Fail fast: better a clear error at boot than a mysterious bug an hour later.</details>
+</section>
+
+<section class="card" id="s38"><h2>S38 &middot; Type hints + ruff lint <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>Type hints document what goes in/out of each function and let editors catch mistakes. <code>ruff</code> is a very fast linter: finds unused imports, bad style, likely bugs. CI runs it, so quality is checked on every push.</p>
+<h3>Key points</h3>
+<ul>
+<li>Hints: <code>def validate(payload: Any) -&gt; Reading | None</code>, <code>list[Reading]</code>, <code>dict[str, Any]</code>. (<code>X | None</code> = optional, Python 3.10+.)</li>
+<li>Hints are not enforced at runtime by Python, but FastAPI uses them to validate requests and build <code>/docs</code>.</li>
+<li><code>backend/ruff.toml</code> selects rules E, F, I (import order), UP (modern syntax), B (bug-bear). Run <code>ruff check .</code> (add <code>--fix</code> for safe auto-fixes).</li>
+<li>Added to <code>requirements-dev.txt</code> and to the CI backend job.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>Reading = dict[str, Any]          # alias: a reading is a dict
+
+def anomaly_reason(reading: Reading, recent: list[Reading]) -&gt; str | None: ...</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Do type hints make code faster?</summary>No. They are for humans, editors and tools (mypy, FastAPI).</details>
+<details><summary>Why lint in CI?</summary>So style/bug rules apply to everybody (including future you) automatically.</details>
+</section>
 </main></body></html>
