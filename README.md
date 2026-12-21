@@ -21,3 +21,24 @@ cd frontend
 pnpm install
 pnpm dev
 ```
+
+## Architecture
+![data flow](learn/img/dataflow.svg)
+
+## MQTT payload (topic `energy-monitor/yuv-968402/telemetry`)
+```json
+{"voltage": 230.0, "current": 3.0, "power": 690.0,
+ "energy_kwh": 0.0001, "status": "NORMAL", "uptime_ms": 2000}
+```
+Fault if voltage < 200 V or > 250 V, or current > 5 A.
+
+## Tests
+```
+cd backend
+pip install -r requirements-dev.txt
+venv\Scripts\python test_backend.py
+```
+Manual scenarios: [docs/testing.md](docs/testing.md).
+
+## Disclaimer
+Simulation only. Power is DC (P = V x I), not a real AC energy meter. The public HiveMQ broker is readable by anyone, so keep the topic unique and send no sensitive data.

@@ -57,14 +57,14 @@ Then finish Phase 4 (S14 → S15), and optionally pick from the polish list belo
 
 ## Gaps to close in S14 / S15
 - [ ] README: add architecture diagram (`learn/img/dataflow.svg` can be reused), JSON payload example, screenshots/GIF of dashboard, "how to run tests", "simulation only" disclaimer.
-- [ ] `docs/` is empty (only `.gitkeep`): add `testing.md` with the S13 scenario table.
-- [ ] `backend/requirements.txt` lists `httpx` (test-only) — move it to `requirements-dev.txt`, keep prod deps clean.
-- [ ] `.gitignore` is missing `frontend/dist/`, `.env`, `.vscode/` is ignored (ok) — add `dist/` and `.env` before the first push.
+- [x] `docs/testing.md` created with the S13 scenario table (Result column to fill after running).
+- [x] `httpx` removed from `backend/requirements.txt` (already in `requirements-dev.txt`).
+- [x] `.gitignore` already covers `dist/`, `.env`, `.vscode/`.
 - [ ] Git init, first commit, push (S15). Do this after the README so the repo looks good on day one.
 
 ## Optional polish (after S15, good for portfolio)
 - [ ] Fault counter / "last fault at" on the dashboard.
-- [ ] Add `127.0.0.1:5173` to CORS origins in `backend/main.py` (only `localhost:5173` allowed now).
+- [x] Add `127.0.0.1:5173` to CORS origins in `backend/main.py` (only `localhost:5173` allowed now).
 - [ ] Make `HOST` in `frontend/src/App.jsx` configurable via `import.meta.env.VITE_API_HOST`.
 - [ ] Persist history (SQLite) so data survives backend restarts (now it is in-memory `deque`, max 100).
 - [ ] Push WebSocket only on new reading instead of resending every 1 s.
