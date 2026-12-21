@@ -198,6 +198,20 @@ def test_csv_export():
     assert len(lines) == 8
 
 
+def test_hourly_buckets():
+    reset()
+    now = main.datetime.now(main.UTC)
+    this_hour = now.replace(minute=0, second=0, microsecond=0)
+    for i, kwh in enumerate([0.001, 0.002, 0.004]):
+        main.save_reading({"voltage": 230.0, "current": 3.0, "power": 690.0, "energy_kwh": kwh, "status": "NORMAL",
+                           "uptime_ms": i, "received_at": (this_hour + main.timedelta(seconds=i)).isoformat()})
+    data = TestClient(main.app).get("/api/hourly", params={"hours": 3}).json()
+    assert len(data) == 3
+    assert data[-1]["kwh"] == 0.003            # two increases: .001 + .002
+    assert data[0]["kwh"] == 0
+    assert TestClient(main.app).get("/api/hourly", params={"hours": 0}).status_code == 422
+
+
 # ---------- S35 anomaly ----------
 def test_anomaly_early_warning():
     reset()

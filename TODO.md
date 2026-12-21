@@ -71,18 +71,18 @@ Priority order. Each step also gets a learn section (CLAUDE.md rule).
 - [x] **S38** Type hints everywhere + `ruff` lint in CI — type hints, `ruff` in CI — 📘 learn/python.html#s38
 
 ## Phase 7 — Dashboard UI enhancements (added 2026-12-21)
-- [ ] **S39** Light/dark theme toggle (remember choice in `localStorage`)
-- [ ] **S40** Time-range selector for the chart (1 min / 5 min / 1 h) using the history API
-- [ ] **S41** Toast + optional sound alert on a new FAULT; browser notification
-- [ ] **S42** Offline banner and skeleton loaders (instead of empty cards while waiting)
-- [ ] **S43** Click a fault row to highlight that point on the chart
-- [ ] **S44** Download CSV button and "copy latest JSON" button
-- [ ] **S45** Cost card (kWh x tariff) and kWh-per-hour bar chart
-- [ ] **S46** Editable fault limits form (sends to backend, ties to S27)
-- [ ] **S47** Pause/resume live updates and freeze chart on hover
-- [ ] **S48** Accessibility pass (aria labels, keyboard focus, contrast) + Lighthouse score screenshot for README
-- [ ] **S49** Mobile layout polish and PWA (installable, offline shell)
-- [ ] **S50** Multi-device support: device selector (topic per device) for a more "real" product feel
+- [x] **S39** Light/dark theme toggle (remember choice in `localStorage`) — toggle + localStorage + no-flash script — 📘 learn/react.html#s39
+- [x] **S40** Time-range selector for the chart (1 min / 5 min / 1 h) using the history API — 1 min / 5 min / 1 h via `/api/history`, downsampling — 📘 learn/react.html#s40
+- [x] **S41** Toast + optional sound alert on a new FAULT; browser notification — toast, optional beep and notification — 📘 learn/react.html#s41
+- [x] **S42** Offline banner and skeleton loaders (instead of empty cards while waiting) — backend-down and ESP32-offline banners, skeletons — 📘 learn/react.html#s42
+- [x] **S43** Click a fault row to highlight that point on the chart — fault log buttons -> red ring on chart — 📘 learn/react.html#s43
+- [x] **S44** Download CSV button and "copy latest JSON" button — CSV via fetch+blob, copy JSON — 📘 learn/react.html#s44
+- [x] **S45** Cost card (kWh x tariff) and kWh-per-hour bar chart — `CostCard` + new `/api/hourly` — 📘 learn/react.html#s45
+- [x] **S46** Editable fault limits form (sends to backend, ties to S27) — `LimitsForm` -> `POST /api/limits` — 📘 learn/react.html#s46
+- [x] **S47** Pause/resume live updates and freeze chart on hover — pause (alerts keep working) + hover freeze — 📘 learn/react.html#s47
+- [x] **S48** Accessibility pass (aria labels, keyboard focus, contrast) + Lighthouse score screenshot for README — Lighthouse a11y 100 / best-practices 100 / perf 91-100 / SEO 91 — 📘 learn/react.html#s48
+- [x] **S49** Mobile layout polish and PWA (installable, offline shell) — manifest + service worker + 44 px touch targets — 📘 learn/react.html#s49
+- [ ] **S50** (not started: needs a topic scheme + DB `device` column + `?device=` on every endpoint, decide first) Multi-device support: device selector (topic per device) for a more "real" product feel
 
 ## ▶ NEXT UP (analysis, 2026-12-21)
 Code for S1–S12 is finished. Nothing new to write until the three "(you)" runs below are done, because they prove the pipeline works end-to-end. Do them in this order:

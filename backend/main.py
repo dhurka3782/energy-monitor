@@ -17,7 +17,7 @@ import urllib.request
 from collections import deque
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from statistics import mean, pstdev
 from typing import Any
 
@@ -327,13 +327,17 @@ def get_history(
 
 
 # ---------- S32: stats and faults ----------
-def kwh_between(rows: list[Reading]) -> float:
-    """Sum of energy increases. A drop means the ESP32 rebooted (counter restarted at 0)."""
-    total = 0.0
+def kwh_deltas(rows: list[Reading]) -> list[tuple[Reading, float]]:
+    """(reading, kWh used since the previous reading). A drop means the ESP32 rebooted (counter restarted at 0)."""
+    out = []
     for prev, cur in zip(rows, rows[1:], strict=False):
         delta = cur["energy_kwh"] - prev["energy_kwh"]
-        total += delta if delta >= 0 else cur["energy_kwh"]
-    return total
+        out.append((cur, delta if delta >= 0 else cur["energy_kwh"]))
+    return out
+
+
+def kwh_between(rows: list[Reading]) -> float:
+    return sum(delta for _, delta in kwh_deltas(rows))
 
 
 def fault_events(rows: list[Reading]) -> list[Reading]:
@@ -385,6 +389,19 @@ def get_stats(from_: str | None = Query(default=None, alias="from"), to: str | N
 def get_faults(limit: int = Query(default=50, ge=1, le=500)) -> list[Reading]:
     """Newest fault events first."""
     return fault_events(query_readings())[::-1][:limit]
+
+
+@app.get("/api/hourly", dependencies=auth)
+def get_hourly(hours: int = Query(default=12, ge=1, le=168)) -> list[dict[str, Any]]:
+    """kWh used per clock hour (UTC) for the last `hours` hours, oldest first. Hours without data are 0."""
+    now = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
+    starts = [now - timedelta(hours=h) for h in range(hours - 1, -1, -1)]
+    buckets = {t.isoformat()[:13]: 0.0 for t in starts}      # "2026-12-21T10"
+    for cur, delta in kwh_deltas(query_readings(starts[0].isoformat())):
+        key = cur["received_at"][:13]
+        if key in buckets:
+            buckets[key] += delta
+    return [{"hour": f"{k}:00:00+00:00", "kwh": round(v, 6)} for k, v in buckets.items()]
 
 
 # ---------- S34: CSV export ----------

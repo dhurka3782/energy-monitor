@@ -121,4 +121,213 @@ const stats = useMemo(() =&gt; ({ peak: Math.max(...powers), faults: history.fil
 <details><summary>Why can the "last updated" text say 0s ago when the ESP32 sends every 2 s?</summary>The backend resends the latest reading every 1 s over the WebSocket, and its <code>received_at</code> is set when MQTT arrived, so age counts from the MQTT message. It resets to 0 on each new reading and is normally 0-2 s.</details>
 <details><summary>How can we test the UI without Wokwi?</summary>Run a tiny fake backend with the same two endpoints (<code>/api/history</code>, <code>/ws/live</code>) that returns made-up readings, and take screenshots with a headless browser.</details>
 </section>
+
+<section class="card" id="s39"><h2>S39 &middot; Light / dark theme <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>Some people work in bright rooms, some in dark. Also a good portfolio detail. The choice is remembered, so it is the same next visit.</p>
+<img class="fig" src="img/theme-light.png" alt="Light / dark theme">
+<h3>Key points</h3>
+<ul>
+<li><b>Design tokens</b>: all colours are CSS variables (<code>--bg</code>, <code>--text</code>...). The light theme is only a second set of values under <code>:root[data-theme="light"]</code>. No component changes.</li>
+<li>A hook <code>useTheme()</code> keeps the state, writes <code>document.documentElement.dataset.theme</code> and saves to <code>localStorage</code>.</li>
+<li>First visit: follows the OS setting with <code>matchMedia("(prefers-color-scheme: light)")</code>.</li>
+<li>A tiny inline script in <code>index.html</code> sets the theme <b>before React loads</b>, so there is no dark flash.</li>
+<li>Recharts colours are JS props (CSS variables do not work in SVG attributes), so <code>theme.js</code> has a palette per theme, shared with a React <b>Context</b>.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>const [theme, setTheme] = useState(() =&gt; localStorage.getItem("em-theme") ?? (prefersLight ? "light" : "dark"));
+useEffect(() =&gt; {
+  document.documentElement.dataset.theme = theme;     // CSS picks the variables
+  localStorage.setItem("em-theme", theme);
+}, [theme]);</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>What is localStorage?</summary>A small key/value store in the browser that survives reloads (about 5 MB, text only).</details>
+<details><summary>Why a Context for the theme?</summary>Charts deep in the tree need the palette. Context avoids passing a prop through every component.</details>
+<details><summary>Why the inline script?</summary>React loads after the first paint. Without it you would see dark for a moment, then light.</details>
+</section>
+
+<section class="card" id="s40"><h2>S40 &middot; Time range selector <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>Seeing only the last 80 s is not enough to spot trends. The user picks 1 min, 5 min or 1 hour.</p>
+<h3>Key points</h3>
+<ul>
+<li>Backend call: <code>/api/history?from=ISO&amp;limit=5000</code> (S33). The choice is stored in <code>localStorage</code>.</li>
+<li>Live points keep arriving by WebSocket; <code>trimToWindow()</code> drops points older than the range, so memory does not grow.</li>
+<li>1 hour = 1800 points, too many for an SVG chart. <code>downsample()</code> draws about 240 points but always keeps faults, the newest point and the selected one.</li>
+<li>Animation is switched off for big datasets (<code>isAnimationActive={shown.length &lt; 80}</code>).</li>
+<li>X axis uses the timestamp <code>ts</code> (unique), the tooltip shows the nice time label via <code>labelFormatter</code>.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>const step = Math.ceil(points.length / max);
+return points.filter((p, i) =&gt; i % step === 0 || i === points.length - 1 || p.status === "FAULT" || p.ts === keepTs);</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why not draw all 1800 points?</summary>Each point is an SVG node. Thousands slow every re-render; the eye cannot see them anyway.</details>
+<details><summary>Why always keep fault points?</summary>Skipping one would hide the most important event.</details>
+</section>
+
+<section class="card" id="s41"><h2>S41 &middot; Toast, sound and browser notification on a new FAULT <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>A fault is useless if you look away. Three levels: a toast on screen, an optional beep, an optional system notification.</p>
+<img class="fig" src="img/toast-fault.png" alt="Toast, sound and browser notification on a new FAULT">
+<h3>Key points</h3>
+<ul>
+<li>Detected in <code>useLiveData</code>: previous status NORMAL and new status FAULT. The very first message does not count (no false alarm on page load).</li>
+<li>Alerts also fire while the display is <b>paused</b> (S47).</li>
+<li>Beep with the <b>WebAudio API</b> (an oscillator), so no audio file is needed. Sound and notifications are opt-in toggles, saved in localStorage.</li>
+<li>Notifications need permission and must be requested from a click (<code>Notification.requestPermission()</code>).</li>
+<li>Toast has <code>aria-live="assertive"</code> so screen readers read it, auto-closes after 8 s, and has a close button.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>if (lastStatus.current === "NORMAL" && incoming.status === "FAULT") faultRef.current?.(incoming);
+lastStatus.current = incoming.status;</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why refs (<code>faultRef</code>) in the WebSocket hook?</summary>The socket effect runs once. A ref always holds the latest callback, so it never uses stale state.</details>
+<details><summary>Why is sound off by default?</summary>Browsers dislike surprise sound and users hate it. Opt-in is polite.</details>
+</section>
+
+<section class="card" id="s42"><h2>S42 &middot; Offline banners and skeleton loaders <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>Empty "--" cards look broken; a silent dead dashboard is worse. Now the UI says what is wrong.</p>
+<h3>Key points</h3>
+<ul>
+<li>Two different problems, two banners: <b>backend unreachable</b> (WebSocket closed, retrying) and <b>ESP32 offline</b> (backend says <code>online:false</code> from S31, or no data for 10 s).</li>
+<li><b>Skeleton</b> = grey shimmering placeholder shaped like the content, shown while data is loading. Pure CSS (<code>@keyframes shimmer</code>).</li>
+<li><code>role="alert"</code> on banners makes screen readers announce them.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>const deviceOffline = connected && data && (data.online === false || stale);
+{value == null ? &lt;div className="skeleton sk-value" /&gt; : &lt;h2&gt;...&lt;/h2&gt;}</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why separate "backend down" from "device down"?</summary>The fix is different: restart the server vs check the ESP32.</details>
+<details><summary>Why skeletons instead of spinners?</summary>They show the final layout, so the page does not jump when data arrives.</details>
+</section>
+
+<section class="card" id="s43"><h2>S43 &middot; Click a fault to highlight it on the chart <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>The fault log says "when"; the chart says "what happened around it". Clicking links them.</p>
+<h3>Key points</h3>
+<ul>
+<li>The log is now a list of <b>buttons</b> (keyboard and screen reader friendly), with <code>aria-pressed</code>.</li>
+<li>Fault <b>events</b> (<code>faultEvents()</code>): one per switch to FAULT, not one per FAULT reading.</li>
+<li>Selected state = the point timestamp. The chart draws a red ring with Recharts <code>&lt;ReferenceDot x y&gt;</code>. If the point left the range, no ring.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>&lt;ReferenceDot x={marked.ts} y={marked[tab]} r={9} fill="none" stroke={C.danger} strokeWidth={2.5} /&gt;</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why buttons, not clickable <code>&lt;li&gt;</code>?</summary>A button gets focus, Enter/Space and the right role for free.</details>
+<details><summary>What if the fault is outside the range?</summary>The ring is hidden. Choose a longer range.</details>
+</section>
+
+<section class="card" id="s44"><h2>S44 &middot; Download CSV and copy JSON <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>Two small actions people expect: get the data into Excel, and paste the latest reading into a bug report.</p>
+<h3>Key points</h3>
+<ul>
+<li>CSV: <code>fetch</code> the backend file (S34), make a <b>Blob</b>, create a temporary link with <code>URL.createObjectURL</code> and click it. Needed because a normal link cannot send the API-key header.</li>
+<li>Copy: <code>navigator.clipboard.writeText(JSON.stringify(data, null, 2))</code>, with a short "Copied!" label.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>const blob = await fetch(url, { headers }).then((r) =&gt; r.blob());
+const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "energy-readings.csv" });
+a.click();</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why revoke the object URL?</summary>It holds the blob in memory until you release it.</details>
+<details><summary>Clipboard needs HTTPS?</summary>Yes (or localhost): it is a secure-context API.</details>
+</section>
+
+<section class="card" id="s45"><h2>S45 &middot; Cost card and kWh-per-hour bars <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>kWh is abstract; money is not. Hourly bars show when energy is used.</p>
+<h3>Key points</h3>
+<ul>
+<li>New backend endpoint <code>/api/hourly?hours=12</code>: per clock hour, sum of energy increases (reboot safe), empty hours = 0.</li>
+<li>The card polls <code>/api/stats</code> every 15 s (cost = kWh x tariff from the backend setting, S36).</li>
+<li>Recharts <code>BarChart</code>; <code>role="img"</code> with an <code>aria-label</code> describes it for screen readers.</li>
+<li>Skeletons while loading, a calm message if the backend is offline.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>apiGet("/api/stats").then(setStats);
+apiGet("/api/hourly?hours=12").then(setHourly);
+const id = setInterval(load, 15000);  return () =&gt; clearInterval(id);   // cleanup!</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why do the calculation on the backend?</summary>One source of truth (and the tariff): the frontend would repeat logic and could disagree.</details>
+<details><summary>What does the cleanup function do?</summary>Stops the timer when the component disappears, otherwise it leaks.</details>
+</section>
+
+<section class="card" id="s46"><h2>S46 &middot; Editable fault limits form <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>Closes the loop of S27: change limits in the browser, the ESP32 obeys.</p>
+<h3>Key points</h3>
+<ul>
+<li>Controlled inputs (React state is the single source of truth). <code>validateLimits()</code> mirrors the backend and firmware rules and disables the button with a clear message.</li>
+<li>POST <code>/api/limits</code>; the backend validates again (never trust the client) and publishes to MQTT. Result: "sent to device" or an error text.</li>
+<li>Chart limit lines, meters and fault reasons now use the <b>current</b> limits instead of constants.</li>
+<li>Backend remembers limits in memory only; after a backend restart it shows the defaults. The ESP32 keeps its last limits until it reboots (retained MQTT message fixes the reboot case).</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>const problem = validateLimits(parsed);
+&lt;button type="submit" disabled={busy || !!problem}&gt;Apply limits&lt;/button&gt;</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why validate three times (form, backend, firmware)?</summary>Each layer protects itself. The client check is for convenience, the others for safety.</details>
+<details><summary>What is a controlled input?</summary>An input whose value comes from state and changes via onChange.</details>
+</section>
+
+<section class="card" id="s47"><h2>S47 &middot; Pause / resume and freeze chart on hover <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>You cannot read a value on a moving chart. Pause stops the display; hover freezes just the chart.</p>
+<h3>Key points</h3>
+<ul>
+<li>Pause: the WebSocket keeps running (alerts still fire) but incoming readings are ignored for display. On resume we reload history to catch up.</li>
+<li>Hover freeze: <code>onPointerEnter/Leave</code> keep a snapshot (<code>useRef</code>) of the data, and the chart draws the snapshot while the pointer is over it. Label shows FROZEN.</li>
+<li>A banner and the connection pill say "Paused" so nobody thinks it is broken.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>const frozen = useRef(data);
+if (!hover) frozen.current = data;
+const shown = hover ? frozen.current : data;</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why keep the socket open when paused?</summary>To not miss faults and to resume instantly.</details>
+<details><summary>Why a ref, not state, for the snapshot?</summary>Changing a ref does not trigger a re-render; we only need to remember the value.</details>
+</section>
+
+<section class="card" id="s48"><h2>S48 &middot; Accessibility pass + Lighthouse <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>About 1 in 6 people have a disability. Accessible UI also helps keyboard users, and recruiters notice.</p>
+<h3>Key points</h3>
+<ul>
+<li>Skip link ("Skip to dashboard"), <code>&lt;main id&gt;</code>, one <code>&lt;h1&gt;</code>, table <code>caption</code> + <code>scope</code>.</li>
+<li>Every icon button has <code>aria-label</code> + <code>title</code>; toggles use <code>aria-pressed</code>; icons are <code>aria-hidden</code>; charts have <code>role="img"</code> + label.</li>
+<li>Live regions: status card <code>aria-live="polite"</code>, banners <code>role="alert"</code>, toasts assertive.</li>
+<li>Visible focus ring (<code>:focus-visible</code>), <code>prefers-reduced-motion</code> honoured, contrast checked in both themes (muted text is darker in light mode).</li>
+<li><b>Lighthouse</b> (local build + demo data, 2026-12-21): accessibility <b>100</b>, best practices <b>100</b>, performance 91 desktop / 100 mobile, SEO 91.</li>
+<li>Re-run: Chrome DevTools &rarr; Lighthouse tab. The image of the full report was not added; the dashboard screenshot is <code>docs/dashboard.png</code>.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>&lt;a className="skip-link" href="#main"&gt;Skip to dashboard&lt;/a&gt;
+&lt;button aria-label="Pause live updates" aria-pressed={paused}&gt;...</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>What does aria-label do?</summary>Gives a button without text (an icon) a name that screen readers read aloud.</details>
+<details><summary>Why is colour alone not enough?</summary>Colour-blind users: so faults also have text ("FAULT"), icon and a symbol (&#9650;).</details>
+</section>
+
+<section class="card" id="s49"><h2>S49 &middot; Mobile polish + PWA <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>Many people open dashboards on a phone. A PWA (Progressive Web App) can be installed to the home screen and opens without browser bars.</p>
+<img class="fig" src="img/mobile.png" alt="Mobile polish + PWA">
+<h3>Key points</h3>
+<ul>
+<li>Layout: toolbar wraps, cards stack, range/signal tabs full width, table scrolls sideways, safe-area padding for notches, bigger touch targets (44 px) with <code>@media (pointer: coarse)</code>.</li>
+<li><code>public/manifest.webmanifest</code> (name, icons, colours, <code>display: standalone</code>) + icons 192/512/maskable made from the logo.</li>
+<li><code>public/sw.js</code> = service worker: app files cached (offline shell), page requests network-first. <b>Live data is never cached</b> (API is on another origin and skipped).</li>
+<li>Registered only in the production build (<code>import.meta.env.PROD</code>) so <code>pnpm dev</code> is not confused by caching.</li>
+<li>Test: <code>pnpm build; pnpm preview</code>, Chrome shows an install icon; DevTools &rarr; Application &rarr; Manifest.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>if (req.mode === "navigate") {
+  event.respondWith(fetch(req).catch(() =&gt; caches.match("/")));   // offline: show the cached shell
+}</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why not cache the API?</summary>Old numbers shown as live would be dangerous for a monitoring tool.</details>
+<details><summary>What is a maskable icon?</summary>An icon with extra padding so Android can crop it into a circle/squircle without cutting the logo.</details>
+</section>
 </main></body></html>

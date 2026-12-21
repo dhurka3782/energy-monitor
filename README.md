@@ -10,6 +10,11 @@ VS Code with the **PlatformIO** and **Wokwi** extensions (Wokwi needs a free com
 ## No Wokwi? Use the fake device
 With the backend and frontend running, start `cd backend; venv\Scripts\python simulate.py`. It publishes fake readings (with a short FAULT every minute) to the same MQTT topic. Don't run it together with Wokwi.
 
+## Dashboard features
+Live gauge + trend (1 min / 5 min / 1 h), fault log (click to highlight on the chart), cost and kWh-per-hour, editable fault limits (sent to the ESP32), light/dark theme, pause/freeze, CSV export, fault toast/sound/notification, offline banners, installable PWA. Lighthouse (local build): accessibility 100, best practices 100, performance 91-100, SEO 91.
+
+![Dashboard](docs/dashboard.png)
+
 ## Docker (one command)
 ```
 docker compose up --build                 # Mosquitto + backend + dashboard -> http://localhost:5173

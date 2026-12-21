@@ -5,6 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2322d3ee'/%3E%3Cpath d='M18 5 9 18h6l-1 9 9-13h-6z' fill='%23041a20'/%3E%3C/svg%3E" />
     <meta name="theme-color" content="#080c12" />
+    <meta name="description" content="Live ESP32 energy monitor: power, voltage, current, faults and cost." />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <script>
+      /* set the theme before first paint: no dark/light flash */
+      try {
+        var t = localStorage.getItem("em-theme");
+        if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+        else if (matchMedia("(prefers-color-scheme: light)").matches) document.documentElement.dataset.theme = "light";
+      } catch (e) {}
+    </script>
     <title>Energy Monitor</title>
   </head>
   <body>
