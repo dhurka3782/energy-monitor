@@ -8,35 +8,15 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/space-grotesk";
 import "@fontsource-variable/jetbrains-mono";
 import "./App.css";
+import { LIMITS, faultReasons, formatUptime, toPoint } from "./utils.js";
 
 const HOST = import.meta.env.VITE_API_HOST || "localhost:8000";
-const API = `http://${HOST}`;
-const WS_URL = `ws://${HOST}/ws/live`;
+const TLS = import.meta.env.VITE_API_TLS === "1";           // deployed: https + wss
+const API_KEY = import.meta.env.VITE_API_KEY || "";          // only if backend has API_KEY
+const API = `${TLS ? "https" : "http"}://${HOST}`;
+const WS_URL = `${TLS ? "wss" : "ws"}://${HOST}/ws/live${API_KEY ? `?api_key=${encodeURIComponent(API_KEY)}` : ""}`;
+const API_HEADERS = API_KEY ? { "X-API-Key": API_KEY } : {};
 const MAX_POINTS = 40;
-
-// Same limits as firmware/main.cpp, so the UI can explain WHY a fault happened.
-const LIMITS = { lowV: 200, highV: 250, maxA: 5, maxW: 2080 };
-
-const toPoint = (item) => ({
-  ...item,
-  time: new Date(item.received_at ?? Date.now()).toLocaleTimeString(),
-});
-
-function faultReasons(d) {
-  if (!d || d.status !== "FAULT") return [];
-  const reasons = [];
-  if (d.voltage < LIMITS.lowV) reasons.push(`Under-voltage ${Number(d.voltage).toFixed(1)} V (min ${LIMITS.lowV})`);
-  if (d.voltage > LIMITS.highV) reasons.push(`Over-voltage ${Number(d.voltage).toFixed(1)} V (max ${LIMITS.highV})`);
-  if (d.current > LIMITS.maxA) reasons.push(`Over-current ${Number(d.current).toFixed(2)} A (max ${LIMITS.maxA})`);
-  return reasons;
-}
-
-function formatUptime(ms) {
-  const s = Math.floor(ms / 1000);
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  return h ? `${h}h ${m}m` : m ? `${m}m ${s % 60}s` : `${s}s`;
-}
 
 // KPI card: animated number, safe-range meter, sparkline of the last readings.
 function MetricCard({ title, icon: Icon, value, unit, digits, min, max, safeFrom, safeTo, history, dataKey, index }) {
@@ -80,7 +60,7 @@ function App() {
 
   useEffect(() => {
     // S10: load the readings the backend already has
-    fetch(`${API}/api/history`)
+    fetch(`${API}/api/history`, { headers: API_HEADERS })
       .then((res) => res.json())
       .then((items) => setHistory(items.slice(-MAX_POINTS).map(toPoint)))
       .catch(console.error);

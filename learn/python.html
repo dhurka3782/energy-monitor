@@ -200,4 +200,138 @@ if current != last_sent:          # new reading only
 <details><summary>Why a lockfile in CI?</summary>Without it, CI might install newer package versions than you tested with, and "randomly" break.</details>
 </section>
 
+
+<section class="card" id="s18"><h2>S18 &middot; Fake data simulator <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>Wokwi needs a browser tab open and a license, so nobody else can try your project quickly. <code>simulate.py</code> acts like the ESP32: it publishes the same JSON to the same MQTT topic. Now anyone (and CI, and a demo GIF) can see the dashboard working with <b>one command</b>. Backend and frontend don't know the difference &mdash; that is the benefit of MQTT decoupling.</p>
+<h3>Key points</h3>
+<ul>
+<li>Publisher side of MQTT in Python: <code>client.connect()</code>, <code>loop_start()</code> (background network thread), <code>client.publish(topic, json)</code>.</li>
+<li>Values come from <code>math.sin</code> so they drift smoothly like turning a pot; <code>random.uniform</code> adds sensor noise.</li>
+<li>Every 60 s: seconds 40&ndash;46 = under-voltage, 50&ndash;56 = over-current &rarr; you see FAULT in the dashboard without touching anything.</li>
+<li>Same formulas and limits as the firmware (power = V &times; I, energy = kW &times; hours), so the data looks real.</li>
+<li><code>make_reading()</code> is a pure function (no network), so it is easy to test: the test checks every reading passes <code>main.validate()</code> and that both NORMAL and FAULT appear.</li>
+<li><code>argparse</code> gives <code>--host --port --topic --interval --once N</code>. <code>--once</code> is handy for scripts/CI.</li>
+<li>Run: <code>cd backend; venv\Scripts\activate; python simulate.py</code> (stop Wokwi first, or two devices will mix on the same topic).</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>voltage = 230 + 12 * math.sin(t / 15) + random.uniform(-1, 1)   # slow wave + noise
+phase = t % 60
+if 40 &lt;= phase &lt; 46: voltage = random.uniform(185, 195)         # inject fault
+
+client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+client.connect(host, port); client.loop_start()
+client.publish(topic, json.dumps(reading))                      # dict -> JSON text</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why does the dashboard work with no changes?</summary>The backend only listens to a topic and validates JSON. It doesn't care whether an ESP32 or a Python script published it.</details>
+<details><summary>What does <code>loop_start()</code> do?</summary>Starts a background thread that handles MQTT network traffic, so our main loop can just publish and sleep.</details>
+<details><summary>Why separate <code>make_reading()</code> from the publishing loop?</summary>Pure functions are easy to unit-test without a broker, and the same function can later feed a "demo data mode" for the deployed site (S20).</details>
+<details><summary>Why json.dumps?</summary>MQTT carries bytes/text, not Python dicts. dumps turns the dict into a JSON string.</details>
+</section>
+
+
+<section class="card" id="s19"><h2>S19 &middot; Docker Compose <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>"Works on my machine" is not enough for a portfolio. With Docker, a recruiter runs <b>one command</b> and gets Mosquitto + backend + dashboard, with the same versions you used.</p>
+<h3>Key points</h3>
+<ul>
+<li>A <b>Dockerfile</b> = recipe to build an image (OS + Python + your code). A <b>container</b> = a running image.</li>
+<li><code>docker-compose.yml</code> starts 3 services (mosquitto, backend, frontend) on one private network. Containers reach each other by <b>service name</b>: backend uses <code>MQTT_HOST=mosquitto</code>, not localhost.</li>
+<li>Frontend is a <b>multi-stage</b> build: Node builds the React app, then only the static files go into a tiny nginx image.</li>
+<li><code>VITE_API_HOST</code> is baked in at build time and used by the <b>browser</b>, so it must be <code>localhost:8000</code> (host-visible), not <code>backend:8000</code>.</li>
+<li>Volume <code>energy-data</code> keeps the SQLite file when the container is recreated.</li>
+<li>Fake device: <code>docker compose --profile sim up --build</code> (Wokwi cannot reach a local broker).</li>
+<li>CORS origins now come from the <code>CORS_ORIGINS</code> env var (needed for any deployed frontend URL).</li>
+<li>Not yet verified here: Docker Desktop was not running, so only <code>docker compose config</code> was checked. Run <code>docker compose up --build</code> once yourself.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>backend:
+  build: ./backend
+  environment: { MQTT_HOST: mosquitto }   # service name = hostname
+  volumes: [ "energy-data:/data" ]         # DB survives restarts
+
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]  # 0.0.0.0 = reachable from outside the container</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why --host 0.0.0.0 in the container?</summary>127.0.0.1 inside a container is only the container itself. 0.0.0.0 listens on all interfaces so the published port works.</details>
+<details><summary>Why copy package.json before the source code?</summary>Docker caches layers. Dependencies only reinstall when package.json/lockfile change, so rebuilds are fast.</details>
+<details><summary>Why can the frontend not call backend:8000?</summary>React runs in the visitor's browser, outside Docker, which does not know the name "backend".</details>
+</section>
+
+<section class="card" id="s21"><h2>S21 &middot; More tests <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>Tests are what make CI useful. Edge cases (bad input, wrong key) are where real bugs hide.</p>
+<h3>Key points</h3>
+<ul>
+<li>Backend: numeric strings accepted, <code>None</code>/lists/lower-case status rejected, API key, alert only on change, demo mode, simulator output.</li>
+<li>Frontend: <b>Vitest</b> tests for pure helpers moved to <code>src/utils.js</code> (<code>faultReasons</code>, <code>formatUptime</code>, <code>toPoint</code>). Pure functions = easiest to test.</li>
+<li>Run: <code>cd frontend; pnpm test</code>. CI runs it before <code>pnpm build</code>.</li>
+<li><code>it.each([...])</code> runs one test for many input/output pairs.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>it.each([[5000, "5s"], [65000, "1m 5s"], [3720000, "1h 2m"]])("%i ms -> %s", (ms, text) => {
+  expect(formatUptime(ms)).toBe(text);
+});</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why move functions out of App.jsx?</summary>Importing App.jsx in a test drags in React, charts and CSS. A plain utils file is fast and simple to test.</details>
+<details><summary>What is an edge case?</summary>An unusual input at the boundary: empty, None, wrong type, exactly on the limit.</details>
+</section>
+
+<section class="card" id="s22"><h2>S22 &middot; Fault alerts (Telegram) <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>A dashboard only helps if someone is looking. An alert pushes the news to your phone the moment the status changes to FAULT.</p>
+<h3>Key points</h3>
+<ul>
+<li>Alert only on the <b>change</b> NORMAL &rarr; FAULT (compare with <code>previous_status</code>), otherwise you get spammed every 2 s.</li>
+<li>Sent in a <code>threading.Thread</code> so a slow network never blocks MQTT handling; wrapped in <code>try/except</code> so a failed alert never crashes the backend.</li>
+<li>Uses standard-library <code>urllib</code>, so no extra dependency.</li>
+<li>Secrets come from env vars <code>TELEGRAM_BOT_TOKEN</code>, <code>TELEGRAM_CHAT_ID</code>; if empty, alerts are simply off. Never put the token in git.</li>
+<li>Setup (you): create a bot with @BotFather, send it a message, get your chat id, set the two env vars. Not tested against real Telegram, only with a fake sender in the test.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>if reading["status"] == "FAULT" and previous_status == "NORMAL":
+    threading.Thread(target=notify_fault, args=(reading,), daemon=True).start()</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why a thread and daemon=True?</summary>The HTTP call may take seconds. A daemon thread does not keep the program alive on shutdown.</details>
+<details><summary>Why catch every Exception?</summary>An alert is a bonus; if Telegram is down, monitoring must continue.</details>
+</section>
+
+<section class="card" id="s23"><h2>S23 &middot; API key auth <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>Without auth, anyone who finds your deployed URL can read the data. A shared secret is the simplest first layer.</p>
+<h3>Key points</h3>
+<ul>
+<li>Set env <code>API_KEY</code>. REST needs header <code>X-API-Key</code> (FastAPI <code>Depends</code>); WebSocket needs <code>?api_key=</code> because browsers cannot set headers on a WebSocket. Wrong key: REST 401, WebSocket closed with 1008.</li>
+<li>If <code>API_KEY</code> is empty, auth is off (local dev unchanged). <code>/</code> stays open.</li>
+<li>Honest limit: a <code>VITE_API_KEY</code> in a frontend bundle is visible to anyone who opens dev tools. It stops casual scraping, it is not real user security. Real auth = login + tokens.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>def check_key(x_api_key: str = Header(default="")):
+    if API_KEY and x_api_key != API_KEY:
+        raise HTTPException(status_code=401, detail="Invalid or missing API key")
+
+@app.get("/api/latest", dependencies=[Depends(check_key)])</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>401 vs 403?</summary>401 = "who are you?" (missing/bad credentials). 403 = known user but not allowed.</details>
+<details><summary>Why query param for WebSocket?</summary>The browser WebSocket API cannot send custom headers.</details>
+</section>
+
+<section class="card" id="s20"><h2>S20 &middot; Deploy prep: demo data mode <span class="badge pending">pending</span></h2>
+<h3>Why we added it</h3>
+<p>A live link is the strongest portfolio item, but free hosts cannot reach your Wokwi/MQTT. <code>DEMO_MODE=1</code> makes the backend generate readings itself (same <code>make_reading()</code> as simulate.py).</p>
+<h3>Key points</h3>
+<ul>
+<li>Code part is done and tested. <b>Actual deploy is still pending (needs your accounts)</b>: backend on Render/Railway using <code>backend/Dockerfile</code>, frontend on Vercel/Netlify.</li>
+<li>Backend env: <code>DEMO_MODE=1</code>, <code>CORS_ORIGINS=https://your-site</code>, optional <code>API_KEY</code>.</li>
+<li>Frontend build env: <code>VITE_API_HOST=your-backend.onrender.com</code>, <code>VITE_API_TLS=1</code> (https/wss).</li>
+<li>Free instances sleep; the first load may take ~30 s. SQLite on free hosts is wiped on redeploy (fine for a demo).</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>if DEMO_MODE:
+    threading.Thread(target=demo_loop, args=(stop,), daemon=True).start()
+else:
+    mqtt_client.connect_async(MQTT_HOST, MQTT_PORT)</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why is demo mode honest to show?</summary>Label it "demo data" in the README/post. Pretending it is a live device would be misleading.</details>
+<details><summary>Why VITE_ variables at build time?</summary>Vite replaces them in the JS bundle during the build; changing them later needs a rebuild.</details>
+</section>
 </main></body></html>

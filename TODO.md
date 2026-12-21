@@ -42,12 +42,12 @@ Legend: `[x]` done · `[ ]` pending · 📘 = learn section (same ID in `learn/*
 Priority order. Each step also gets a learn section (CLAUDE.md rule).
 - [ ] **S16** Demo GIF (~20 s: move pot -> FAULT -> fault log) at the top of README + `docs/demo.gif`
 - [x] **S17** GitHub Actions CI: backend tests + `pnpm build`, badge in README (turns green after first push, S15b) — 📘 learn/python.html#s17
-- [ ] **S18** `backend/simulate.py`: publishes fake readings to MQTT so the dashboard works without Wokwi
-- [ ] **S19** Docker: `docker compose up` runs backend + frontend + Mosquitto together
-- [ ] **S20** Deploy: backend (Render/Railway) + frontend (Vercel), "demo data mode" for the live link, link in README
-- [ ] **S21** More tests: backend edge cases + frontend tests (Vitest)
-- [ ] **S22** Fault alerts (Telegram or email) when status turns FAULT
-- [ ] **S23** API key auth on the backend REST/WebSocket
+- [x] **S18** `backend/simulate.py`: publishes fake readings to MQTT so the dashboard works without Wokwi (verified through the HiveMQ broker, test added) — 📘 learn/python.html#s18
+- [x] **S19** Docker: `docker compose up` runs backend + frontend + Mosquitto together — compose written, `compose config` OK; (you) run `docker compose up --build` once (Docker Desktop was off) — 📘 learn/python.html#s19
+- [ ] **S20** (code done: `DEMO_MODE=1`, `CORS_ORIGINS`, `VITE_API_TLS`; (you) create Render + Vercel accounts and deploy — 📘 learn/python.html#s20) Deploy: backend (Render/Railway) + frontend (Vercel), "demo data mode" for the live link, link in README
+- [x] **S21** More tests: backend edge cases + frontend tests (Vitest) — 7 Vitest + new backend edge tests, CI runs both — 📘 learn/python.html#s21
+- [x] **S22** Fault alerts (Telegram or email) when status turns FAULT — Telegram, set `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` (you); tested with fake sender — 📘 learn/python.html#s22
+- [x] **S23** API key auth on the backend REST/WebSocket — `API_KEY` env, `X-API-Key` / `?api_key=` — 📘 learn/python.html#s23
 - [ ] **S24** Real hardware photo/video (real ESP32 + pots) for the README, if hardware is available
 - [ ] **S25** LinkedIn post: title, GIF, 3 bullets, bug story (floating ADC pin), "simulation only" honesty, GitHub link
 - [ ] **S15b** (you decide) Push to GitHub. `origin` is `BatteryTwin_AI.git`: confirm the repo or give a new URL

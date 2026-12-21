@@ -7,6 +7,16 @@ See [TODO.md](TODO.md) for progress and [learn/index.html](learn/index.html) for
 ## Prerequisites
 VS Code with the **PlatformIO** and **Wokwi** extensions (Wokwi needs a free community license), Python 3.10+, Node.js with **pnpm**.
 
+## No Wokwi? Use the fake device
+With the backend and frontend running, start `cd backend; venv\Scripts\python simulate.py`. It publishes fake readings (with a short FAULT every minute) to the same MQTT topic. Don't run it together with Wokwi.
+
+## Docker (one command)
+```
+docker compose up --build                 # Mosquitto + backend + dashboard -> http://localhost:5173
+docker compose --profile sim up --build   # same, plus the fake device
+```
+Environment variables are listed in [.env.example](.env.example): `API_KEY`, `TELEGRAM_*` alerts, `DEMO_MODE=1`, `CORS_ORIGINS`.
+
 ## Run everything (3 terminals, PowerShell, from the repo root)
 Start in this order. Keep all three running.
 
@@ -72,6 +82,7 @@ Fault if voltage < 200 V or > 250 V, or current > 5 A.
 cd backend
 pip install -r requirements-dev.txt
 venv\Scripts\python test_backend.py
+cd ../frontend; pnpm test
 ```
 Manual scenarios: [docs/testing.md](docs/testing.md).
 

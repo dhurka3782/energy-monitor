@@ -1,4 +1,7 @@
-# Optional private MQTT broker: docker compose up -d
+# Everything in one command:   docker compose up --build
+#   Dashboard  http://localhost:5173     API docs  http://localhost:8000/docs
+# Fake device (no Wokwi needed):  docker compose --profile sim up --build
+# Note: Wokwi's simulator cannot reach this local broker; use the sim profile instead.
 services:
   mosquitto:
     image: eclipse-mosquitto:2
@@ -6,3 +9,33 @@ services:
       - "1883:1883"
     volumes:
       - ./broker/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+
+  backend:
+    build: ./backend
+    environment:
+      MQTT_HOST: mosquitto
+    ports:
+      - "8000:8000"
+    volumes:
+      - energy-data:/data
+    depends_on:
+      - mosquitto
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+  simulator:
+    build: ./backend
+    command: ["python", "simulate.py"]
+    environment:
+      MQTT_HOST: mosquitto
+    profiles: ["sim"]
+    depends_on:
+      - mosquitto
+
+volumes:
+  energy-data:
