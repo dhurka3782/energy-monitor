@@ -1,0 +1,146 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Learn Python</title><link rel="stylesheet" href="style.css"></head><body>
+<nav><a href="index.html">Home</a><a href="c.html">C</a><a href="cpp.html">C++</a><a href="python.html">Python</a><a href="react.html">React</a></nav>
+<main>
+<h1>Python — backend</h1>
+<p class="sub">Backend steps S6–S9, each with Why / Key points / Key code / Q&amp;A.</p>
+
+<section class="card" id="s6"><h2>S6 · venv + FastAPI skeleton <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>FastAPI turns Python functions into web endpoints the React app can call. A <b>venv</b> keeps this project's packages separate from every other Python project.</p>
+<h3>Key points</h3>
+<ul>
+<li><code>python -m venv venv</code> then <code>venv\Scripts\activate</code>: packages install only inside this folder.</li>
+<li><code>requirements.txt</code> lists dependencies so anyone can run <code>pip install -r requirements.txt</code>.</li>
+<li>A <b>decorator</b> (<code>@app.get("/")</code>) registers the function below it as a route.</li>
+<li>Return a dict and FastAPI converts it to JSON. <code>/docs</code> is generated automatically.</li>
+<li>Run: <code>uvicorn main:app --reload</code> = file <code>main.py</code>, object <code>app</code>, restart on save.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>app = FastAPI(title="Smart Energy Monitoring API", lifespan=lifespan)
+
+@app.get("/")
+def home():
+    return {"message": "Energy Monitoring API running"}</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why use a venv?</summary>Different projects need different package versions. A venv avoids conflicts and keeps the global Python clean. It is not committed to Git (see .gitignore).</details>
+<details><summary>What does <code>main:app</code> mean?</summary>Import <code>app</code> from <code>main.py</code>.</details>
+<details><summary>What is uvicorn?</summary>The server that actually listens on port 8000. FastAPI is the framework; uvicorn runs it.</details>
+</section>
+
+<section class="card" id="s7"><h2>S7 · MQTT subscriber (paho) <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>This is the bridge: the ESP32 publishes to a topic, and our backend subscribes to the same topic, so every reading reaches Python.</p>
+<h3>Key points</h3>
+<ul>
+<li><b>Callbacks</b>: you hand paho a function; it calls it when something happens (<code>on_connect</code>, <code>on_message</code>).</li>
+<li>Subscribe inside <code>on_connect</code> so the subscription is restored after every reconnect.</li>
+<li><code>loop_start()</code> runs MQTT in a <b>background thread</b>, so FastAPI is not blocked.</li>
+<li><code>connect_async</code> means a missing network does not crash startup.</li>
+<li><code>lifespan</code>: code before <code>yield</code> runs at startup, after it at shutdown.</li>
+<li>paho 2.x needs <code>CallbackAPIVersion.VERSION2</code> (callbacks have 5 arguments).</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>def on_connect(client, userdata, flags, reason_code, properties):
+    client.subscribe(MQTT_TOPIC)
+
+mqtt_client.connect_async(MQTT_HOST, MQTT_PORT)
+mqtt_client.loop_start()
+yield                      # app runs here
+mqtt_client.loop_stop()</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why not call <code>loop_forever()</code>?</summary>It blocks the thread forever, so the web server could never start. <code>loop_start()</code> uses a separate thread.</details>
+<details><summary>Topic in Python differs from the firmware, what happens?</summary>Nothing arrives and no error appears. Topics must match exactly (case-sensitive).</details>
+<details><summary>What is a thread?</summary>A second line of execution in the same program. MQTT receives messages in one thread while FastAPI serves requests in another.</details>
+</section>
+
+<section class="card" id="s8"><h2>S8 · Validation, history, REST <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>Never trust incoming data. Anyone can publish to a public topic, and a bad message must not crash or poison the dashboard.</p>
+<h3>Key points</h3>
+<ul>
+<li><code>json.loads</code> turns text to a dict; wrap it in <code>try/except</code>.</li>
+<li><code>validate()</code> checks required fields, converts types, checks status is NORMAL/FAULT, returns <code>None</code> if bad.</li>
+<li><code>deque(maxlen=100)</code>: a list that automatically drops the oldest item. Memory stays bounded.</li>
+<li><code>latest_data or {"status": "WAITING"}</code>: an empty dict is falsy, so we get the default.</li>
+<li>We mutate (<code>clear()</code>/<code>update()</code>) the global dict instead of reassigning, so no <code>global</code> keyword is needed.</li>
+<li>Endpoints: <code>GET /api/latest</code>, <code>GET /api/history</code>.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>history = deque(maxlen=100)
+
+def on_message(client, userdata, msg):
+    payload = json.loads(msg.payload.decode("utf-8"))
+    reading = validate(payload)
+    if reading is None:
+        return
+    latest_data.clear(); latest_data.update(reading)
+    history.append(reading)</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why not a plain list for history?</summary>It grows forever and eventually uses all memory. deque with maxlen keeps only the newest 100.</details>
+<details><summary>What does <code>float("abc")</code> do?</summary>Raises ValueError. That is why conversion sits in a try/except and returns None.</details>
+<details><summary>How did we test without hardware?</summary><code>backend/test_backend.py</code> feeds fake messages to <code>on_message</code> and calls the API with TestClient. Run <code>venv\Scripts\python test_backend.py</code> (needs <code>requirements-dev.txt</code>).</details>
+</section>
+
+<section class="card" id="s9"><h2>S9 · WebSocket + CORS <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>REST needs the browser to ask every time. A WebSocket keeps one connection open, so the server pushes live data. CORS lets the React app (port 5173) call the API (port 8000).</p>
+<h3>Key points</h3>
+<ul>
+<li><code>async def</code> + <code>await</code>: while one client waits (<code>asyncio.sleep</code>), the server can serve others.</li>
+<li>Never use <code>time.sleep</code> in async code; it blocks everyone.</li>
+<li>Lifecycle: <code>accept()</code> &rarr; loop <code>send_json</code> &rarr; <code>WebSocketDisconnect</code> when the browser closes.</li>
+<li>Browsers block calls to a different origin (different port counts) unless the server allows it: <code>CORSMiddleware</code> with <code>allow_origins</code>.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>@app.websocket("/ws/live")
+async def live_data(websocket: WebSocket):
+    await websocket.accept()
+    try:
+        while True:
+            await websocket.send_json(latest_data or {"status": "WAITING"})
+            await asyncio.sleep(1)
+    except WebSocketDisconnect:
+        print("Dashboard disconnected")</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>ESP32 sends every 2 s but we push every 1 s. Problem?</summary>The same reading is sent twice. The frontend dedupes using <code>uptime_ms</code> (step S12).</details>
+<details><summary>Does CORS protect the API from attackers?</summary>No. It is a browser rule only. curl ignores it. Real protection needs authentication.</details>
+<details><summary>Why is the WebSocket URL <code>ws://</code>?</summary>It is the WebSocket scheme for plain connections; <code>wss://</code> is the encrypted version, like https.</details>
+</section>
+
+<section class="card" id="s9t"><h2>S9t &middot; Testing the backend <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>Without tests, you must start Wokwi, MQTT and uvicorn just to check one small change. Tests run in 1 second, no ESP32, no internet. Also, if you break <code>validate()</code> later, the test tells you immediately.</p>
+<h3>Key points</h3>
+<ul>
+<li>A test is a function named <code>test_...</code> with <code>assert</code> lines. If any assert is false, the test fails.</li>
+<li>We test <b>good</b> data and <b>bad</b> data (wrong status, missing field, text instead of number, not JSON).</li>
+<li><code>Msg</code> is a tiny fake MQTT message, so we can call <code>on_message()</code> without a real broker.</li>
+<li><code>TestClient(main.app)</code> calls the API in-process. Used <b>without</b> <code>with</code>, it skips <code>lifespan</code>, so no real MQTT connection starts.</li>
+<li><code>httpx</code> is needed only for tests, so it belongs in <code>requirements-dev.txt</code>.</li>
+<li>Run: <code>venv\Scripts\python test_backend.py</code> (or <code>pytest</code>).</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>class Msg:                      # fake MQTT message
+    def __init__(self, data):
+        self.payload = data if isinstance(data, bytes) else json.dumps(data).encode()
+
+def test_validate():
+    assert main.validate(GOOD)["voltage"] == 230.0
+    assert main.validate({**GOOD, "status": "BOOM"}) is None   # bad status
+    assert main.validate({**GOOD, "voltage": "abc"}) is None   # not a number
+
+def test_message_flow_and_api():
+    main.on_message(None, None, Msg(GOOD))        # same path as a real MQTT message
+    c = TestClient(main.app)                      # no 'with' = no lifespan = no MQTT
+    assert c.get("/api/latest").json()["status"] == "NORMAL"
+    with c.websocket_connect("/ws/live") as ws:
+        assert ws.receive_json()["voltage"] == 230.0</code></pre>
+<p><code>{**GOOD, "status": "BOOM"}</code> copies GOOD and replaces one field, so each test case changes only one thing.</p>
+<h3>Q&amp;A</h3>
+<details><summary>Why call <code>main.history.clear()</code> at the start of a test?</summary>history and latest_data are global. Old data from another test would make results unpredictable. Always start from a clean state.</details>
+<details><summary>What happens if we write <code>with TestClient(main.app)</code>?</summary>lifespan runs, so paho tries to connect to the real HiveMQ broker. The test becomes slow and depends on the internet.</details>
+<details><summary>The test passes but the dashboard shows nothing. Why?</summary>Tests use fake data. They do not prove that the topic matches between firmware and backend, or that Wokwi is running. That is what S5b/S9b/S13 check.</details>
+<details><summary>Which cases did we not test yet?</summary>Real MQTT broker, history limit of 100 (<code>deque maxlen</code>), WebSocket when status is WAITING. Good practice exercises.</details>
+</section>
+</main></body></html>

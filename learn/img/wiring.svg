@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 460" font-family="Segoe UI,Arial,sans-serif" font-size="14">
+<rect width="900" height="460" fill="#0f1419"/>
+<text x="450" y="28" fill="#e6edf3" font-size="20" font-weight="700" text-anchor="middle">Wiring: 2 potentiometers → ESP32</text>
+<rect x="60" y="60" width="220" height="360" rx="12" fill="#1b2a38" stroke="#3a566d" stroke-width="2"/>
+<text x="170" y="95" fill="#e6edf3" text-anchor="middle" font-weight="700">ESP32</text>
+<g fill="#e6edf3">
+<circle cx="280" cy="140" r="6" fill="#ef4444"/><text x="268" y="145" text-anchor="end" fill="#ef4444">3V3</text>
+<circle cx="280" cy="200" r="6" fill="#9ca3af"/><text x="268" y="205" text-anchor="end" fill="#9ca3af">GND</text>
+<circle cx="280" cy="260" r="6" fill="#3b82f6"/><text x="268" y="265" text-anchor="end" fill="#3b82f6">GPIO 34</text>
+<circle cx="280" cy="320" r="6" fill="#22c55e"/><text x="268" y="325" text-anchor="end" fill="#22c55e">GPIO 35</text>
+</g>
+<!-- pot1 -->
+<rect x="560" y="60" width="200" height="150" rx="12" fill="#151d25" stroke="#3b82f6" stroke-width="2"/>
+<text x="660" y="85" fill="#3b82f6" text-anchor="middle" font-weight="700">Pot 1 — VOLTAGE sensor</text>
+<circle cx="560" cy="115" r="6" fill="#ef4444"/><text x="575" y="120" fill="#ef4444">VCC</text>
+<circle cx="560" cy="150" r="6" fill="#9ca3af"/><text x="575" y="155" fill="#9ca3af">GND</text>
+<circle cx="560" cy="185" r="6" fill="#3b82f6"/><text x="575" y="190" fill="#3b82f6">SIG (middle pin)</text>
+<!-- pot2 -->
+<rect x="560" y="250" width="200" height="150" rx="12" fill="#151d25" stroke="#22c55e" stroke-width="2"/>
+<text x="660" y="275" fill="#22c55e" text-anchor="middle" font-weight="700">Pot 2 — CURRENT sensor</text>
+<circle cx="560" cy="305" r="6" fill="#ef4444"/><text x="575" y="310" fill="#ef4444">VCC</text>
+<circle cx="560" cy="340" r="6" fill="#9ca3af"/><text x="575" y="345" fill="#9ca3af">GND</text>
+<circle cx="560" cy="375" r="6" fill="#22c55e"/><text x="575" y="380" fill="#22c55e">SIG (middle pin)</text>
+<!-- wires -->
+<g fill="none" stroke-width="3">
+<path d="M280 140 H420 V115 H560" stroke="#ef4444"/>
+<path d="M280 140 H420 V305 H560" stroke="#ef4444"/>
+<path d="M280 200 H450 V150 H560" stroke="#9ca3af"/>
+<path d="M280 200 H450 V340 H560" stroke="#9ca3af"/>
+<path d="M280 260 H500 V185 H560" stroke="#3b82f6"/>
+<path d="M280 320 H500 V375 H560" stroke="#22c55e"/>
+</g>
+<text x="450" y="440" fill="#8b98a5" text-anchor="middle">Red = power (3.3 V) · Grey = ground · Blue/Green = signal read by the ADC</text>
+</svg>

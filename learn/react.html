@@ -1,0 +1,124 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Learn React</title><link rel="stylesheet" href="style.css"></head><body>
+<nav><a href="index.html">Home</a><a href="c.html">C</a><a href="cpp.html">C++</a><a href="python.html">Python</a><a href="react.html">React</a></nav>
+<main>
+<h1>React — dashboard</h1>
+<p class="sub">You already know React. These notes cover only what is new here: live data, WebSocket, charts.</p>
+
+<section class="card" id="s10"><h2>S10 · Vite + React setup <span class="badge done">done</span></h2>
+<h3>Why we added it</h3><p>Vite starts instantly and rebuilds on save. Next.js features (SSR, routing) are not needed for one live page.</p>
+<h3>Key points</h3>
+<ul><li>Files: <code>index.html</code> &rarr; <code>src/main.jsx</code> &rarr; <code>App.jsx</code>.</li>
+<li>Libraries: <b>recharts</b> (charts), <b>lucide-react</b> (icons).</li>
+<li>Run: <code>pnpm install</code> then <code>pnpm dev</code> &rarr; http://localhost:5173 (the port the backend CORS allows).</li></ul>
+<h3>Q&amp;A</h3>
+<details><summary>Why must the port be 5173?</summary>The FastAPI CORS list only allows that origin. Another port gets blocked by the browser.</details>
+<details><summary>What does <code>pnpm install</code> read?</summary><code>package.json</code>. It creates <code>node_modules</code> (not committed to Git) and a <code>pnpm-lock.yaml</code> (committed, locks exact versions).</details>
+<details><summary>Why pnpm instead of npm?</summary>pnpm stores each package once on disk and links it into projects, so installs are faster and use less space. It is also stricter about undeclared dependencies. The commands are almost the same: <code>pnpm add x</code>, <code>pnpm dev</code>.</details>
+</section>
+
+<section class="card" id="s11"><h2>S11 · Live cards, status, WebSocket reconnect <span class="badge done">done</span></h2>
+<h3>Why we added it</h3><p>The dashboard must update by itself and survive a backend restart.</p>
+<h3>Key points</h3>
+<ul><li><code>useEffect(..., [])</code> runs once: open the socket there, and <b>clean up</b> in the returned function.</li>
+<li><code>onclose</code> sets Disconnected and retries after 3 s: this is the "backend stopped" test.</li>
+<li>A <code>stopped</code> flag prevents reconnecting after the component unmounts.</li>
+<li>Status banner turns red when <code>status === "FAULT"</code>.</li>
+<li>Skip <code>{status:"WAITING"}</code> messages (no device data yet).</li></ul>
+<h3>Key code</h3>
+<pre><code>socket.onclose = () =&gt; {
+  setConnected(false);
+  if (!stopped) retryTimer = setTimeout(connect, 3000);
+};
+return () =&gt; { stopped = true; clearTimeout(retryTimer); socket?.close(); };</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why not <code>setInterval(fetch)</code>?</summary>Polling wastes requests and is delayed. WebSocket pushes instantly over one connection.</details>
+<details><summary>Why is cleanup needed?</summary>Without it, React StrictMode (and hot reload) leaves old sockets open and you get duplicate data.</details>
+<details><summary>Why <code>Number(data.voltage).toFixed(1)</code>?</summary><code>toFixed</code> returns text with fixed decimals, for stable display like 230.0 V.</details>
+</section>
+
+<section class="card" id="s12"><h2>S12 · Power chart, table, dedupe <span class="badge done">done</span></h2>
+<h3>Why we added it</h3><p>A trend over time shows more than a single number. Duplicates would draw fake flat steps in the chart.</p>
+<h3>Key points</h3>
+<ul><li>Recharts <code>AreaChart</code> takes an array of objects; <code>dataKey="power"</code> picks the field.</li>
+<li>Keep only the last 30 points: <code>previous.slice(-29)</code> then add the new one.</li>
+<li><b>Dedupe</b>: the backend sends every 1 s, ESP32 every 2 s. Ignore if <code>uptime_ms</code> equals the last one.</li>
+<li>Functional update <code>setHistory(prev =&gt; ...)</code> always sees the latest state.</li>
+<li>Table <code>key</code> = <code>uptime_ms</code> (unique), not the array index.</li></ul>
+<h3>Key code</h3>
+<pre><code>setHistory((previous) =&gt; {
+  if (previous.at(-1)?.uptime_ms === incoming.uptime_ms) return previous;
+  return [...previous.slice(-(MAX_POINTS - 1)), toPoint(incoming)];
+});</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why not use <code>history</code> directly inside onmessage?</summary>The closure captured the old value from the first render (stale state). The function form gets the current value.</details>
+<details><summary>Why return <code>previous</code> for duplicates?</summary>Same reference means React skips re-render.</details>
+<details><summary>What if the ESP32 restarts?</summary><code>uptime_ms</code> resets to a small number, so it differs from the last one and is accepted. Good.</details>
+</section>
+
+<section class="card" id="s12c"><h2>S12c &middot; Modern UI redesign + animations <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>The dashboard worked but looked plain. A portfolio project is judged in 5 seconds, so we restyled it using the "Embedded / IoT" playbook from the UI/UX guide: dark technical look, cyan = live data, lime = healthy, red only for faults.</p>
+<h3>Key points</h3>
+<ul>
+<li><b>Design tokens</b>: colours, fonts, radius, easing are CSS variables in <code>:root</code>. Change the theme in one place.</li>
+<li><b>Fonts</b>: Space Grotesk (headings), Inter (body), JetBrains Mono (numbers). Installed with pnpm (<code>@fontsource-variable/*</code>), so no Google request and no flash.</li>
+<li><b>Background</b>: 2 blurred blobs (drift 28-34 s) + dot grid + 5% grain. All <code>pointer-events:none</code>.</li>
+<li><b>Glass cards</b>: semi-transparent surface + <code>backdrop-filter: blur</code> + 1px light border.</li>
+<li><b>Animations</b> (only <code>transform</code>/<code>opacity</code>, cheap): staggered fade-up on load, cursor spotlight on cards, hover lift, count-up numbers, pulsing LIVE dot, new table row slides in, fault card pulses red + icon shakes.</li>
+<li><b>Meaning, not decoration</b>: each card has a range meter. Green band = safe zone (200-250 V, under 5 A). The dot turns red outside it. A fault now says <i>why</i> (under-voltage, over-current...).</li>
+<li><b>Accessibility</b>: fault uses icon + text (not colour only), <code>aria-live</code> on status, focus ring, and <code>prefers-reduced-motion</code> turns animation off.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>// hooks.js - count from old value to new value (easeOutCubic)
+const eased = 1 - Math.pow(1 - t, 3);
+setValue(begin + (target - begin) * eased);
+
+// spotlight: JS only writes 2 variables, CSS draws the glow
+el.style.setProperty("--x", e.clientX - rect.left + "px");
+
+/* App.css */
+.metric-card::before { background: radial-gradient(260px circle at var(--x) var(--y), rgba(34,211,238,.16), transparent 70%); }
+.reveal { animation: reveal 800ms var(--ease) forwards; animation-delay: calc(var(--i) * 70ms); }
+
+// fault reason uses the same limits as the firmware
+if (d.voltage &lt; LIMITS.lowV) reasons.push("Under-voltage ...");</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why animate only transform and opacity?</summary>The browser can do them on the GPU. Animating width/height/top/left forces re-layout every frame and feels laggy.</details>
+<details><summary>Why use <code>requestAnimationFrame</code> instead of setInterval for the count-up?</summary>rAF runs right before each screen repaint, so it is smooth and pauses in background tabs.</details>
+<details><summary>What does <code>prefers-reduced-motion</code> do?</summary>Some users get dizzy from motion. The OS setting tells the browser; our CSS then makes every animation instant.</details>
+<details><summary>Limits now live in firmware AND in App.jsx. Any problem?</summary>Yes, they can drift apart. Better: the backend sends the limits (or the fault reason) in the JSON. Good future step.</details>
+</section>
+
+<section class="card" id="s12d"><h2>S12d &middot; Dashboard v2: gauge, tabs, sparklines, fault log <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>We opened the dashboard (headless Chrome screenshots) and compared it with real energy/IoT dashboards (ThingsBoard, Dribbble IoT shots) and dashboard-design articles. Common rule: <b>KPI first, then trend, then details</b>, bright colour only for alerts, and always show status + freshness. Our v1 was one chart and four cards, so v2 adds the missing pieces.</p>
+<h3>Key points</h3>
+<ul>
+<li><b>Layout</b>: status banner &rarr; hero row (power gauge + live trend) &rarr; 4 KPI cards with sparklines &rarr; readings table + fault log.</li>
+<li><b>Gauge</b> (<code>Gauge.jsx</code>): SVG arc. Progress = <code>stroke-dasharray</code>, so CSS transition animates it. Turns orange/red on fault.</li>
+<li><b>Tabs</b> (<code>TrendChart.jsx</code>): Power / Voltage / Current. Voltage and Current show the fault limits as dashed <code>ReferenceLine</code>s; fault readings get a red dot.</li>
+<li><b>Sparkline</b>: tiny chart with no axes, no animation (data changes every 2 s, animation would jitter).</li>
+<li><b>Honest status</b>: "updated Xs ago" from <code>received_at</code>. After 10 s without data the pill says "No new data".</li>
+<li><b>Derived data</b>: peak, average, fault list come from <code>history</code> with <code>useMemo</code>. No new backend code.</li>
+<li><b>Mobile</b>: single column, table scrolls sideways. Grid children need <code>min-width: 0</code> or a wide table stretches the whole page.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>// gauge: 240 degree arc, fill length = pct of the arc
+strokeDasharray={`${LENGTH * pct} ${LENGTH}`}
+.gauge-fill { transition: stroke-dasharray 900ms var(--ease); }
+
+// fault limits drawn on the chart
+&lt;ReferenceLine y={250} stroke="#f87171" strokeDasharray="5 5" /&gt;
+
+// stats computed once per history change
+const stats = useMemo(() =&gt; ({ peak: Math.max(...powers), faults: history.filter(h =&gt; h.status === "FAULT") }), [history]);
+
+.hero-grid &gt; * { min-width: 0; }  /* stop wide children breaking the grid */</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why is red used only for faults?</summary>If everything is colourful, nothing stands out. Calm cyan/lime for normal, red only when action is needed.</details>
+<details><summary>Why <code>useMemo</code> for stats?</summary>The component re-renders every second (clock tick). useMemo recalculates peak/average only when <code>history</code> really changes.</details>
+<details><summary>Why can the "last updated" text say 0s ago when the ESP32 sends every 2 s?</summary>The backend resends the latest reading every 1 s over the WebSocket, and its <code>received_at</code> is set when MQTT arrived, so age counts from the MQTT message. It resets to 0 on each new reading and is normally 0-2 s.</details>
+<details><summary>How can we test the UI without Wokwi?</summary>Run a tiny fake backend with the same two endpoints (<code>/api/history</code>, <code>/ws/live</code>) that returns made-up readings, and take screenshots with a headless browser.</details>
+</section>
+</main></body></html>

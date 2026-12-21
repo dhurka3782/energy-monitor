@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "author": "Embedded Energy Monitor",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-v1", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-potentiometer", "id": "pot1", "top": -100, "left": 220, "attrs": { "value": "2048" } },
+    { "type": "wokwi-potentiometer", "id": "pot2", "top": 50, "left": 220, "attrs": { "value": "1024" } }
+  ],
+  "connections": [
+    ["esp:3V3", "pot1:VCC", "red", []],
+    ["esp:GND.1", "pot1:GND", "black", []],
+    ["esp:34", "pot1:SIG", "green", []],
+    ["esp:3V3", "pot2:VCC", "red", []],
+    ["esp:GND.1", "pot2:GND", "black", []],
+    ["esp:35", "pot2:SIG", "blue", []]
+  ],
+  "dependencies": {}
+}

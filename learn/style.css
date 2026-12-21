@@ -1,0 +1,32 @@
+*{box-sizing:border-box}
+body{margin:0;background:#0f1419;color:#e6edf3;font:16px/1.65 Inter,Segoe UI,Arial,sans-serif}
+nav{background:#161d25;border-bottom:1px solid #26333d;padding:14px 24px;display:flex;gap:18px;flex-wrap:wrap;position:sticky;top:0}
+nav a{color:#8fb8ff;text-decoration:none;font-weight:600}
+nav a:hover{text-decoration:underline}
+main{max-width:900px;margin:auto;padding:28px 20px 80px}
+h1{margin:.2em 0}
+h2{margin:0 0 6px}
+.sub{color:#8b98a5}
+section.card{background:#151d25;border:1px solid #26333d;border-radius:14px;padding:22px;margin:22px 0}
+.badge{font-size:12px;padding:3px 10px;border-radius:99px;font-weight:700;margin-left:8px;vertical-align:middle}
+.done{background:#16352b;color:#39c58a}
+.pending{background:#3a3016;color:#e0b040}
+h3{color:#8fb8ff;margin:18px 0 6px;font-size:15px;text-transform:uppercase;letter-spacing:.08em}
+pre{background:#0a0e12;border:1px solid #26333d;border-radius:10px;padding:14px;overflow-x:auto;font-size:14px;line-height:1.5}
+code{font-family:Consolas,monospace;color:#ffcb6b}
+pre code{color:#d6e2ee}
+li{margin:4px 0}
+details{background:#10171d;border:1px solid #26333d;border-radius:10px;padding:10px 14px;margin:8px 0}
+summary{cursor:pointer;font-weight:600}
+details[open] summary{color:#39c58a;margin-bottom:6px}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid #26333d;padding:8px;text-align:left}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.tile{background:#151d25;border:1px solid #26333d;border-radius:14px;padding:18px;text-decoration:none;color:inherit;display:block}
+.tile:hover{border-color:#8fb8ff}
+.tile b{font-size:20px}
+.bar{height:8px;background:#26333d;border-radius:9px;margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;background:#39c58a}
+img.fig{width:100%;border:1px solid #26333d;border-radius:12px;margin:10px 0;background:#0f1419}
+figcaption{color:#8b98a5;font-size:13px;margin-bottom:8px}
+table.pins td:first-child{white-space:nowrap;color:#ffcb6b;font-family:Consolas,monospace}

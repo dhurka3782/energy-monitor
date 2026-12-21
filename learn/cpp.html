@@ -1,0 +1,84 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Learn C++</title><link rel="stylesheet" href="style.css"></head><body>
+<nav><a href="index.html">Home</a><a href="c.html">C</a><a href="cpp.html">C++</a><a href="python.html">Python</a><a href="react.html">React</a></nav>
+<main>
+<h1>C++ — firmware structure &amp; libraries</h1>
+<p class="sub">C++ = C + objects. On ESP32 we use objects from libraries (WiFi, MQTT) and the Arduino <code>setup()/loop()</code> model.</p>
+
+<section class="card" id="s1b"><h2>S1b · PlatformIO + Wokwi extension <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>This is the real embedded workflow: write code in VS Code, <b>compile</b> it to a binary, then the simulator "flashes" that binary into a virtual ESP32.</p>
+<h3>Key points</h3>
+<ul>
+<li><code>platformio.ini</code> = build recipe (board, framework, libraries). <code>lib_deps</code> downloads PubSubClient automatically.</li>
+<li><code>src_dir = firmware</code> lets our code live in <code>firmware/main.cpp</code>.</li>
+<li>Arduino <code>.ino</code> files get auto-includes; a <code>.cpp</code> needs <code>#include &lt;Arduino.h&gt;</code> yourself.</li>
+<li><code>wokwi.toml</code> points to the compiled <code>firmware.bin/.elf</code>; <code>diagram.json</code> is the circuit.</li>
+<li>Workflow: <code>pio run</code> (build) &rarr; F1 &rarr; <b>Wokwi: Start Simulator</b>. Rebuild after every code change.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>[wokwi]
+version = 1
+firmware = '.pio/build/esp32dev/firmware.bin'
+elf      = '.pio/build/esp32dev/firmware.elf'</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Simulator runs old behaviour after I edit code?</summary>You forgot to rebuild. The simulator runs the compiled .bin, not your .cpp.</details>
+<details><summary>.bin vs .elf?</summary>.bin is the raw program flashed to the chip. .elf also has symbols/debug info.</details>
+<details><summary>Why is .pio in .gitignore?</summary>It holds generated build output and downloaded libraries; anyone can rebuild it.</details>
+</section>
+
+<section class="card" id="s4"><h2>S4 · Energy (kWh) with millis() <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>Energy = power × time. A microcontroller has no clock app, so we measure time with <code>millis()</code> (ms since boot) and never block with <code>delay()</code>.</p>
+<h3>Key points</h3>
+<ul>
+<li><code>setup()</code> runs once; <code>loop()</code> repeats forever (no OS, no exit).</li>
+<li>Non-blocking timer: <code>if (millis() - last &gt;= interval)</code>. <code>delay()</code> freezes the whole chip (no MQTT, no sensors).</li>
+<li><code>unsigned long</code> for time: subtraction still works when the counter wraps (~49 days).</li>
+<li>kWh = (W / 1000) × hours; ms → hours = ms / 3 600 000.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>if (millis() - lastPublish &gt;= PUBLISH_INTERVAL_MS) {
+  lastPublish = millis();
+  ...
+  float elapsedHours = (now - previousEnergyTime) / 3600000.0;
+  energyKWh += (power / 1000.0) * elapsedHours;
+}</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>1000 W for 2 s — how many kWh?</summary>1 kW × (2/3600) h = 0.000556 kWh.</details>
+<details><summary>Why not <code>delay(2000)</code>?</summary>The chip does nothing during delay: <code>mqtt.loop()</code> can't keep the connection alive. A timer lets other work continue.</details>
+<details><summary>Why does energy reset when the chip restarts?</summary>It's a normal variable in RAM. Saving it needs flash/EEPROM/NVS or the backend database (future work).</details>
+<details><summary>Why the <code>previousEnergyTime != 0</code> check?</summary>On the first reading there's no previous time, so elapsed would be garbage.</details>
+</section>
+
+<section class="card" id="s5"><h2>S5 · Wi-Fi + MQTT publish <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>Makes the device an IoT node. MQTT is a light publish/subscribe protocol: the device <b>publishes</b> to a <b>topic</b> on a <b>broker</b>; anyone <b>subscribed</b> (our Python backend) receives it. The device never needs to know who listens.</p>
+<h3>Key points</h3>
+<ul>
+<li>Library objects: <code>WiFiClient</code> (the network pipe) is passed to <code>PubSubClient</code> (the MQTT client). This is "composition".</li>
+<li>Methods are called with a dot: <code>mqtt.connect(...)</code>, <code>mqtt.publish(...)</code>.</li>
+<li><code>mqtt.loop()</code> must run often — it keeps the connection alive.</li>
+<li>Reconnect logic in <code>loop()</code> makes the device recover by itself.</li>
+<li>JSON is built in a fixed <code>char payload[256]</code> with <code>snprintf</code> (safe, no heap fragmentation, never writes past the size).</li>
+<li><code>const char*</code> = pointer to read-only text; format codes: <code>%.2f</code> float 2 decimals, <code>%lu</code> unsigned long, <code>%s</code> string.</li>
+<li>Escaping quotes in a C string: <code>\"</code>.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>WiFiClient   wifiClient;
+PubSubClient mqtt(wifiClient);          // MQTT uses the Wi-Fi connection
+
+if (!mqtt.connected()) connectMQTT();   // auto-reconnect
+mqtt.loop();                            // keep-alive
+
+snprintf(payload, sizeof(payload),
+  "{\"voltage\":%.2f,\"status\":\"%s\"}", voltage, fault ? "FAULT":"NORMAL");
+mqtt.publish(MQTT_TOPIC, payload);</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>MQTT vs HTTP — why MQTT here?</summary>MQTT keeps one small connection open and sends tiny messages; ideal for low-power devices sending data repeatedly. HTTP opens a request per message and has bigger headers.</details>
+<details><summary>Why snprintf instead of sprintf?</summary>snprintf takes the buffer size and stops there. sprintf can overflow the buffer and crash/corrupt memory.</details>
+<details><summary>What is a topic?</summary>A text address like <code>energy-monitor/your-unique-id/telemetry</code>. Publisher and subscriber must use the exact same string.</details>
+<details><summary>Why change the topic on a public broker?</summary>Anybody can subscribe to broker.hivemq.com. A unique name avoids mixing with others' data and keeps yours less guessable (still not secure).</details>
+<details><summary>Why check <code>WiFi.status()</code> every loop?</summary>Wi-Fi can drop at any time; embedded code must handle failures instead of assuming success.</details>
+</section>
+</main></body></html>

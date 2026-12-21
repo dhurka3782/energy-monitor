@@ -1,0 +1,113 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Learn C</title><link rel="stylesheet" href="style.css"></head><body>
+<nav><a href="index.html">Home</a><a href="c.html">C</a><a href="cpp.html">C++</a><a href="python.html">Python</a><a href="react.html">React</a></nav>
+<main>
+<h1>C — the foundation</h1>
+<p class="sub">Arduino/ESP32 code is C++, but 90% of what you write in the sensor part is plain C: types, math, arrays, pointers.</p>
+
+<section class="card" id="pins"><h2>Pins explained (with pictures) <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>Every embedded program starts with "which pin is connected to what". If you understand pins, you understand how the chip touches the real world.</p>
+
+<h3>1. The board and the pins we use</h3>
+<figure><img class="fig" src="img/esp32-pinout.svg" alt="ESP32 DevKit V1 pinout"><figcaption>Blue GPIO34 = voltage pot, green GPIO35 = current pot, orange GPIO2 = on-board LED, red 3V3 = power, grey GND = ground.</figcaption></figure>
+
+<h3>2. Wiring picture</h3>
+<figure><img class="fig" src="img/wiring.svg" alt="Wiring diagram"><figcaption>Both pots share 3.3 V and GND. Only the middle SIG wire is different, and it goes to the ADC pin.</figcaption></figure>
+
+<h3>3. From knob to number</h3>
+<figure><img class="fig" src="img/pot-adc.svg" alt="Potentiometer and ADC"><figcaption>The knob splits 3.3 V. The ADC converts that voltage into 0–4095. Our code scales it to 180–260 V.</figcaption></figure>
+
+<h3>Pin types (cheat sheet)</h3>
+<table class="pins"><tr><th>Name</th><th>Meaning</th><th>In our project</th></tr>
+<tr><td>3V3</td><td>3.3 V power output</td><td>Powers both pots</td></tr>
+<tr><td>GND</td><td>0 V reference. Every circuit needs a return path.</td><td>Pot ground</td></tr>
+<tr><td>GPIO</td><td>General Purpose Input/Output. Software chooses input or output.</td><td>GPIO2 = output (LED)</td></tr>
+<tr><td>ADC pin</td><td>Reads analog voltage and gives a number (0–4095)</td><td>GPIO34, GPIO35</td></tr>
+<tr><td>VIN / 5V</td><td>Power input from USB</td><td>Not used</td></tr>
+<tr><td>EN</td><td>Reset button pin</td><td>Not used</td></tr>
+<tr><td>TX0 / RX0</td><td>Serial (UART) to the computer. This is what <code>Serial.println</code> uses.</td><td>Serial monitor</td></tr>
+<tr><td>D21 / D22</td><td>I²C (SDA/SCL) for sensors and displays</td><td>Future</td></tr>
+</table>
+
+<h3>Key points</h3>
+<ul>
+<li><b>Digital</b> pin = only HIGH (3.3 V) or LOW (0 V). <b>Analog</b> = any value in between, read by the ADC.</li>
+<li><code>pinMode(pin, OUTPUT)</code> to drive, <code>INPUT</code> to read. Pins 34–39 are <b>input only</b>.</li>
+<li>ESP32 pins are <b>3.3 V</b>. Putting 5 V (or mains!) on an input can destroy the chip.</li>
+<li>Use ADC1 pins (32–39) with Wi-Fi. ADC2 pins stop working when Wi-Fi is on.</li>
+<li>The name <code>D34</code> on the board = <code>GPIO34</code> in code = just <code>34</code>.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>pinMode(LED_PIN, OUTPUT);             // GPIO2 drives the LED
+digitalWrite(LED_PIN, HIGH);          // 3.3 V -> LED on
+int raw = analogRead(34);             // 0..4095 from the pot</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Can I use GPIO34 for the LED?</summary>No. GPIO34 is input-only, it cannot output a voltage. Use GPIO2.</details>
+<details><summary>Pot knob in the middle: what voltage and raw value?</summary>About 1.65 V, raw about 2048.</details>
+<details><summary>Why do both pots connect to the same 3V3 and GND?</summary>Power is shared. Only the signal wire carries the different information.</details>
+<details><summary>What if SIG is wired to 3V3 by mistake?</summary>The ADC always reads 4095 and the knob does nothing.</details>
+<details><summary>Why does <code>Serial.println</code> need no pin in our code?</summary>It uses the built-in TX0/RX0 pins and USB, handled by <code>Serial.begin(115200)</code>.</details>
+</section>
+
+<section class="card" id="s1"><h2>S1 · Wiring &amp; pins <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>The firmware needs real "inputs". A potentiometer is a variable voltage divider: it gives 0 V to 3.3 V, which fakes a sensor.</p>
+<h3>Key points</h3>
+<ul>
+<li>Pot has 3 pins: VCC (3.3 V), GND, SIG (the middle signal, goes to the ESP32).</li>
+<li>GPIO 34 and 35 are <b>input-only ADC1 pins</b>. ADC1 works while Wi-Fi is on (ADC2 does not) — that is why we chose them.</li>
+<li>Pin numbers are just <code>const int</code> names so the code reads clearly.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>const int VOLTAGE_PIN = 34;   // name instead of magic number
+const int CURRENT_PIN = 35;
+const int LED_PIN     = 2;    // on-board LED</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>Why not just write 34 everywhere?</summary>A named constant has one place to change and tells the reader what 34 means. "Magic numbers" are a bad habit.</details>
+<details><summary>Why ADC1 pins and not any pin?</summary>ESP32 ADC2 is shared with Wi-Fi and gives errors when Wi-Fi is active. ADC1 (GPIO 32–39) is safe.</details>
+</section>
+
+<section class="card" id="s2"><h2>S2 · ADC → voltage, current, power <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>The chip only sees a number 0–4095 (12-bit ADC). We must turn that number into volts/amps — this is "calibration" or scaling, the core of every sensor project.</p>
+<h3>Key points</h3>
+<ul>
+<li>12-bit → 2<sup>12</sup> = 4096 levels → raw is 0..4095.</li>
+<li>Linear scaling: <code>value = min + (raw/max) * range</code>.</li>
+<li>Use <code>4095.0</code> (float) — <code>raw/4095</code> with ints gives 0 (integer division!).</li>
+<li>Power (DC) = V × I.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>int   voltageRaw = analogRead(VOLTAGE_PIN);          // 0..4095
+float voltage = 180.0 + (voltageRaw / 4095.0) * 80.0;  // 180..260 V
+float current = (currentRaw / 4095.0) * 8.0;           // 0..8 A
+float power   = voltage * current;</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>If raw = 2048, what is the voltage?</summary>180 + (2048/4095)·80 ≈ 180 + 40.01 = <b>220.0 V</b>.</details>
+<details><summary>What goes wrong with <code>voltageRaw / 4095</code>?</summary>Both are int, so C does integer division: 2048/4095 = 0. You lose everything. One side must be float.</details>
+<details><summary>Is P = V×I right for AC mains?</summary>No. Real AC needs RMS values and power factor. Here it is a simplified DC simulation.</details>
+</section>
+
+<section class="card" id="s3"><h2>S3 · Fault detection + LED <span class="badge done">done</span></h2>
+<h3>Why we added it</h3>
+<p>Detecting abnormal values on the device itself is real embedded behaviour: the chip reacts even if the network or server is down.</p>
+<h3>Key points</h3>
+<ul>
+<li><code>bool</code> + logical operators: <code>||</code> OR, <code>&amp;&amp;</code> AND, <code>!</code> NOT.</li>
+<li>Ternary <code>cond ? a : b</code> = short if/else.</li>
+<li>Thresholds are constants at top: easy to tune.</li>
+</ul>
+<h3>Key code</h3>
+<pre><code>bool fault = voltage &lt; LOW_VOLTAGE || voltage &gt; HIGH_VOLTAGE || current &gt; MAX_CURRENT;
+digitalWrite(LED_PIN, fault ? HIGH : LOW);</code></pre>
+<h3>Q&amp;A</h3>
+<details><summary>230 V, 3 A — fault?</summary>No: 230 is in 200–250 and 3 &lt; 5. LED off, status NORMAL.</details>
+<details><summary>Voltage 230 V but current 6 A?</summary>Fault, because one true condition is enough with <code>||</code>.</details>
+<details><summary>Why check on the device, not only in Python?</summary>Safety logic must keep working if Wi-Fi/server fails.</details>
+</section>
+
+<section class="card" id="s-more"><h2>Coming later in C <span class="badge pending">pending</span></h2>
+<p>Pointers and <code>const char*</code>, char arrays and <code>snprintf</code> (we use them in S5, explained in the C++ page), bit operations if we add registers.</p>
+</section>
+</main></body></html>

@@ -1,0 +1,43 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Learn — Smart Energy Monitor</title><link rel="stylesheet" href="style.css"></head><body>
+<nav><a href="index.html">Home</a><a href="c.html">C</a><a href="cpp.html">C++</a><a href="python.html">Python</a><a href="react.html">React</a></nav>
+<main>
+<h1>Learn while building</h1>
+<p class="sub">Every project step has a learn section: <b>why</b> we added it, <b>key points</b>, <b>key code</b>, and <b>Q&amp;A</b> to test yourself. Pending sections fill in as we build them. Master checklist: <code>TODO.md</code>.</p>
+
+<div class="grid">
+ <a class="tile" href="c.html"><b>C</b><p class="sub">Types, ADC math, char buffers, snprintf, pointers</p>
+  <p>Sections S1–S3 done</p><div class="bar"><i style="width:100%"></i></div></a>
+ <a class="tile" href="cpp.html"><b>C++</b><p class="sub">Objects, libraries, millis timers, Wi-Fi, MQTT</p>
+  <p>Sections S1b, S4–S5 done</p><div class="bar"><i style="width:100%"></i></div></a>
+ <a class="tile" href="react.html"><b>React</b><p class="sub">Hooks, WebSocket, Recharts</p>
+  <p>Sections S10–S12 + S12c, S12d done</p><div class="bar"><i style="width:100%"></i></div></a>
+ <a class="tile" href="python.html"><b>Python</b><p class="sub">venv, FastAPI, paho-mqtt, threads, WebSocket</p>
+  <p>Sections S6–S9 + S9t done</p><div class="bar"><i style="width:100%"></i></div></a>
+</div>
+
+<section class="card"><h2>Project progress</h2>
+<table><tr><th>Step</th><th>What</th><th>Learn page</th><th>Status</th></tr>
+<tr><td>S1</td><td>Wokwi wiring</td><td><a href="c.html#s1">C</a></td><td><span class="badge done">done</span></td></tr>
+<tr><td>S1b</td><td>PlatformIO + Wokwi extension</td><td><a href="cpp.html#s1b">C++</a></td><td><span class="badge done">done</span></td></tr>
+<tr><td>S2</td><td>ADC → V / A / W</td><td><a href="c.html#s2">C</a></td><td><span class="badge done">done</span></td></tr>
+<tr><td>S3</td><td>Fault logic + LED</td><td><a href="c.html#s3">C</a></td><td><span class="badge done">done</span></td></tr>
+<tr><td>S4</td><td>Energy kWh, millis()</td><td><a href="cpp.html#s4">C++</a></td><td><span class="badge done">done</span></td></tr>
+<tr><td>S5</td><td>Wi-Fi + MQTT publish</td><td><a href="cpp.html#s5">C++</a></td><td><span class="badge done">done</span></td></tr>
+<tr><td>pins</td><td>Pins explained with diagrams</td><td><a href="c.html#pins">C</a></td><td><span class="badge done">done</span></td></tr>
+<tr><td>S6</td><td>FastAPI skeleton</td><td><a href="python.html#s6">Python</a></td><td><span class="badge done">done</span></td></tr>
+<tr><td>S7</td><td>MQTT subscriber</td><td><a href="python.html#s7">Python</a></td><td><span class="badge done">done</span></td></tr>
+<tr><td>S8</td><td>History + REST API</td><td><a href="python.html#s8">Python</a></td><td><span class="badge done">done</span></td></tr>
+<tr><td>S9</td><td>WebSocket + CORS</td><td><a href="python.html#s9">Python</a></td><td><span class="badge done">done</span></td></tr>
+<tr><td>S9t</td><td>Backend tests</td><td><a href="python.html#s9t">Python</a></td><td><span class="badge done">done</span></td></tr>
+<tr><td>S10</td><td>Vite + React setup</td><td><a href="react.html#s10">React</a></td><td><span class="badge done">done</span></td></tr>
+<tr><td>S11</td><td>Live cards + WebSocket</td><td><a href="react.html#s11">React</a></td><td><span class="badge done">done</span></td></tr>
+<tr><td>S12</td><td>Chart + table + dedupe</td><td><a href="react.html#s12">React</a></td><td><span class="badge done">done</span></td></tr>
+<tr><td>S12c</td><td>Modern UI + animations</td><td><a href="react.html#s12c">React</a></td><td><span class="badge done">done</span></td></tr>
+<tr><td>S12d</td><td>Dashboard v2: gauge, tabs, fault log</td><td><a href="react.html#s12d">React</a></td><td><span class="badge done">done</span></td></tr>
+</table></section>
+
+<section class="card"><h2>How the pieces fit</h2>
+<img class="fig" src="img/dataflow.svg" alt="Data flow">
+<p>C/C++ run on the chip (small, fast, no OS). Python runs on your PC (easy for servers and data). React shows it.</p></section>
+</main></body></html>

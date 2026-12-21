@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-60 0 1060 580" font-family="Segoe UI,Arial,sans-serif" font-size="14">
+<rect x="-60" width="1060" height="580" fill="#0f1419"/>
+<text x="470" y="26" fill="#e6edf3" font-size="20" font-weight="700" text-anchor="middle">ESP32 DevKit V1 — pins we use</text>
+<rect x="400" y="45" width="200" height="510" rx="14" fill="#1b2a38" stroke="#3a566d" stroke-width="2"/>
+<rect x="440" y="45" width="120" height="70" rx="6" fill="#0a0e12" stroke="#3a566d"/><text x="500" y="85" fill="#8b98a5" text-anchor="middle" font-size="12">USB (top)</text>
+<rect x="455" y="250" width="90" height="90" rx="6" fill="#0a0e12" stroke="#3a566d"/><text x="500" y="300" fill="#8b98a5" text-anchor="middle" font-size="13">ESP32</text>
+<circle cx="400" cy="135" r="5" fill="#5b6b79"/>
+<text x="385" y="140" text-anchor="end" fill="#8b98a5" font-weight="400">EN</text>
+<circle cx="400" cy="163" r="5" fill="#5b6b79"/>
+<text x="385" y="168" text-anchor="end" fill="#8b98a5" font-weight="400">VP (GPIO36)</text>
+<circle cx="400" cy="191" r="5" fill="#5b6b79"/>
+<text x="385" y="196" text-anchor="end" fill="#8b98a5" font-weight="400">VN (GPIO39)</text>
+<circle cx="400" cy="219" r="7" fill="#3b82f6"/>
+<text x="385" y="224" text-anchor="end" fill="#3b82f6" font-weight="700">D34</text>
+<line x1="300" y1="219" x2="260" y2="219" stroke="#3b82f6" stroke-dasharray="3"/><text x="255" y="224" text-anchor="end" fill="#3b82f6" font-size="13">Pot 1 = VOLTAGE (ADC1_CH6, input only)</text>
+<circle cx="400" cy="247" r="7" fill="#22c55e"/>
+<text x="385" y="252" text-anchor="end" fill="#22c55e" font-weight="700">D35</text>
+<line x1="300" y1="247" x2="260" y2="247" stroke="#22c55e" stroke-dasharray="3"/><text x="255" y="252" text-anchor="end" fill="#22c55e" font-size="13">Pot 2 = CURRENT (ADC1_CH7, input only)</text>
+<circle cx="400" cy="275" r="5" fill="#5b6b79"/>
+<text x="385" y="280" text-anchor="end" fill="#8b98a5" font-weight="400">D32</text>
+<circle cx="400" cy="303" r="5" fill="#5b6b79"/>
+<text x="385" y="308" text-anchor="end" fill="#8b98a5" font-weight="400">D33</text>
+<circle cx="400" cy="331" r="5" fill="#5b6b79"/>
+<text x="385" y="336" text-anchor="end" fill="#8b98a5" font-weight="400">D25</text>
+<circle cx="400" cy="359" r="5" fill="#5b6b79"/>
+<text x="385" y="364" text-anchor="end" fill="#8b98a5" font-weight="400">D26</text>
+<circle cx="400" cy="387" r="5" fill="#5b6b79"/>
+<text x="385" y="392" text-anchor="end" fill="#8b98a5" font-weight="400">D27</text>
+<circle cx="400" cy="415" r="5" fill="#5b6b79"/>
+<text x="385" y="420" text-anchor="end" fill="#8b98a5" font-weight="400">D14</text>
+<circle cx="400" cy="443" r="5" fill="#5b6b79"/>
+<text x="385" y="448" text-anchor="end" fill="#8b98a5" font-weight="400">D12</text>
+<circle cx="400" cy="471" r="5" fill="#5b6b79"/>
+<text x="385" y="476" text-anchor="end" fill="#8b98a5" font-weight="400">D13</text>
+<circle cx="400" cy="499" r="7" fill="#9ca3af"/>
+<text x="385" y="504" text-anchor="end" fill="#9ca3af" font-weight="700">GND</text>
+<circle cx="400" cy="527" r="7" fill="#ef4444"/>
+<text x="385" y="532" text-anchor="end" fill="#ef4444" font-weight="700">VIN</text>
+<circle cx="600" cy="135" r="5" fill="#5b6b79"/>
+<text x="615" y="140" fill="#8b98a5" font-weight="400">D23</text>
+<circle cx="600" cy="163" r="5" fill="#5b6b79"/>
+<text x="615" y="168" fill="#8b98a5" font-weight="400">D22</text>
+<circle cx="600" cy="191" r="5" fill="#5b6b79"/>
+<text x="615" y="196" fill="#8b98a5" font-weight="400">TX0</text>
+<circle cx="600" cy="219" r="5" fill="#5b6b79"/>
+<text x="615" y="224" fill="#8b98a5" font-weight="400">RX0</text>
+<circle cx="600" cy="247" r="5" fill="#5b6b79"/>
+<text x="615" y="252" fill="#8b98a5" font-weight="400">D21</text>
+<circle cx="600" cy="275" r="5" fill="#5b6b79"/>
+<text x="615" y="280" fill="#8b98a5" font-weight="400">D19</text>
+<circle cx="600" cy="303" r="5" fill="#5b6b79"/>
+<text x="615" y="308" fill="#8b98a5" font-weight="400">D18</text>
+<circle cx="600" cy="331" r="5" fill="#5b6b79"/>
+<text x="615" y="336" fill="#8b98a5" font-weight="400">D5</text>
+<circle cx="600" cy="359" r="5" fill="#5b6b79"/>
+<text x="615" y="364" fill="#8b98a5" font-weight="400">TX2 (17)</text>
+<circle cx="600" cy="387" r="5" fill="#5b6b79"/>
+<text x="615" y="392" fill="#8b98a5" font-weight="400">RX2 (16)</text>
+<circle cx="600" cy="415" r="5" fill="#5b6b79"/>
+<text x="615" y="420" fill="#8b98a5" font-weight="400">D4</text>
+<circle cx="600" cy="443" r="7" fill="#f59e0b"/>
+<text x="615" y="448" fill="#f59e0b" font-weight="700">D2</text>
+<line x1="680" y1="443" x2="720" y2="443" stroke="#f59e0b" stroke-dasharray="3"/><text x="725" y="448" fill="#f59e0b" font-size="13">Built-in LED = FAULT light</text>
+<circle cx="600" cy="471" r="5" fill="#5b6b79"/>
+<text x="615" y="476" fill="#8b98a5" font-weight="400">D15</text>
+<circle cx="600" cy="499" r="7" fill="#9ca3af"/>
+<text x="615" y="504" fill="#9ca3af" font-weight="700">GND</text>
+<circle cx="600" cy="527" r="7" fill="#ef4444"/>
+<text x="615" y="532" fill="#ef4444" font-weight="700">3V3</text>
+<line x1="680" y1="527" x2="720" y2="527" stroke="#ef4444" stroke-dasharray="3"/><text x="725" y="532" fill="#ef4444" font-size="13">3.3 V power → pot VCC</text>
+<text x="500" y="572" fill="#8b98a5" font-size="12" text-anchor="middle">Left side and right side as seen from the top, USB at the top. GND appears on both sides.</text>
+</svg>
