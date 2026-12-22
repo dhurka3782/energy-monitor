@@ -53,6 +53,7 @@ Priority order. Each step also gets a learn section (CLAUDE.md rule).
 - [x] **S15b** Pushed to GitHub (`energy-monitor-app` branch tracks `origin`, nothing ahead). Optional: rename repo from `BatteryTwin_AI` (then update CI badge URL)
 - [x] **S15c** Project pushed to its own repo `dhurka3782/energy-monitor` (remote `portfolio`, branch `main`); CI badge points there
 - [x] **S14b** README redesigned: badges, demo, feature table, Mermaid diagram, quick start
+- [x] **S14c** `overview.md`: tech stack, data flow, each part explained, limitations
 - [ ] **S51** Refactor `backend/main.py` into modules/routers (listed in README Roadmap)
 - [x] **S19b** `docs/docker.md`: clean Docker setup guide (includes "After Ctrl+C" cleanup). (you) run the verify checklist at its end
 - [ ] **S19c** (you) After the Ctrl+C: `docker compose --profile sim down`, then `docker compose --profile sim up --build` once more so the LKR change is live, tick the checklist in docs/docker.md section 8
