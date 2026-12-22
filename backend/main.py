@@ -44,8 +44,8 @@ class Settings(BaseSettings):
     demo_mode: bool = False           # S20: generate fake readings, no broker
     db_path: str = os.path.join(os.path.dirname(os.path.abspath(__file__)), "energy.db")
     max_rows: int = 20000             # SQLite retention (about 11 h at one reading / 2 s)
-    tariff_per_kwh: float = 8.0       # S36: price of 1 kWh
-    currency: str = "INR"
+    tariff_per_kwh: float = 30.0      # S36: price of 1 kWh (rough LKR average; real CEB tariff is tiered)
+    currency: str = "LKR"
     offline_after_s: float = 10.0     # S31: no data for this long = device offline
     log_level: str = "INFO"
 

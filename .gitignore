@@ -38,3 +38,6 @@ desktop.ini
 
 # SQLite history
 *.db
+
+# raw screen recordings (use docs/demo.mp4)
+Screen Recording*.mp4

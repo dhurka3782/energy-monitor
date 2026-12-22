@@ -2,6 +2,10 @@
 [![CI](https://github.com/dhurka3782/BatteryTwin_AI/actions/workflows/ci.yml/badge.svg)](https://github.com/dhurka3782/BatteryTwin_AI/actions/workflows/ci.yml)
 
 ESP32 (C++) → MQTT → Python FastAPI → React dashboard. Simulation only (Wokwi).
+
+![Live demo](docs/demo.gif)
+
+[Full-quality video (28 s)](docs/demo.mp4) · [Fault state screenshot](docs/shot-fault-toast.png)
 See [TODO.md](TODO.md) for progress and [learn/index.html](learn/index.html) for study notes.
 
 ## Prerequisites
@@ -103,6 +107,11 @@ venv\Scripts\python test_backend.py
 cd ../frontend; pnpm test
 ```
 Manual scenarios: [docs/testing.md](docs/testing.md).
+
+## Roadmap
+- Next: split `backend/main.py` (one ~470-line file) into modules/routers: `settings`, `mqtt`, `storage` (SQLite), `routes`, `ws`, so each part can be tested on its own.
+- Multi-device support (topic per device, `device` column, `?device=`).
+- Run on real ESP32 hardware with a private broker.
 
 ## Disclaimer
 Simulation only. Power is DC (P = V x I), not a real AC energy meter. The public HiveMQ broker is readable by anyone, so keep the topic unique and send no sensitive data.

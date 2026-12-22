@@ -40,17 +40,21 @@ Legend: `[x]` done · `[ ]` pending · 📘 = learn section (same ID in `learn/*
 
 ## Phase 5 — LinkedIn / portfolio boost (added 2026-12-21)
 Priority order. Each step also gets a learn section (CLAUDE.md rule).
-- [ ] **S16** Demo GIF (~20 s: move pot -> FAULT -> fault log) at the top of README + `docs/demo.gif`
+- [x] **S16** Demo GIF at the top of README: `docs/demo.gif` (4.5 MB), `docs/demo.mp4` (28 s, 2.5x sped up, 1.1 MB, for LinkedIn), screenshots `docs/shot-*.png`
 - [x] **S17** GitHub Actions CI: backend tests + `pnpm build`, badge in README (turns green after first push, S15b) — 📘 learn/python.html#s17
 - [x] **S18** `backend/simulate.py`: publishes fake readings to MQTT so the dashboard works without Wokwi (verified through the HiveMQ broker, test added) — 📘 learn/python.html#s18
-- [x] **S19** Docker: `docker compose up` runs backend + frontend + Mosquitto together — compose written, `compose config` OK; (you) run `docker compose up --build` once (Docker Desktop was off) — 📘 learn/python.html#s19
-- [ ] **S20** (code done: `DEMO_MODE=1`, `CORS_ORIGINS`, `VITE_API_TLS`; (you) create Render + Vercel accounts and deploy — 📘 learn/python.html#s20) Deploy: backend (Render/Railway) + frontend (Vercel), "demo data mode" for the live link, link in README
+- [x] **S19** Docker: `docker compose up` runs backend + frontend + Mosquitto together — compose written, `compose config` OK; `docker compose --profile sim up --build` ran OK on 2026-12-22 (broker + backend MQTT connected + simulator FAULT cycles + nginx frontend up) — 📘 learn/python.html#s19
+- [ ] **S20** (DEFERRED: first LinkedIn post goes without a live link; do it later) (code done: `DEMO_MODE=1`, `CORS_ORIGINS`, `VITE_API_TLS`; (you) create Render + Vercel accounts and deploy — 📘 learn/python.html#s20) Deploy: backend (Render/Railway) + frontend (Vercel), "demo data mode" for the live link, link in README
 - [x] **S21** More tests: backend edge cases + frontend tests (Vitest) — 7 Vitest + new backend edge tests, CI runs both — 📘 learn/python.html#s21
 - [x] **S22** Fault alerts (Telegram or email) when status turns FAULT — Telegram, set `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` (you); tested with fake sender — 📘 learn/python.html#s22
 - [x] **S23** API key auth on the backend REST/WebSocket — `API_KEY` env, `X-API-Key` / `?api_key=` — 📘 learn/python.html#s23
 - [ ] **S24** Real hardware photo/video (real ESP32 + pots) for the README, if hardware is available
 - [ ] **S25** LinkedIn post: title, GIF, 3 bullets, bug story (floating ADC pin), "simulation only" honesty, GitHub link
-- [ ] **S15b** (you decide) Push to GitHub. `origin` is `BatteryTwin_AI.git`: confirm the repo or give a new URL
+- [x] **S15b** Pushed to GitHub (`energy-monitor-app` branch tracks `origin`, nothing ahead). Optional: rename repo from `BatteryTwin_AI` (then update CI badge URL)
+- [ ] **S51** Refactor `backend/main.py` into modules/routers (listed in README Roadmap)
+- [x] **S19b** `docs/docker.md`: clean Docker setup guide (includes "After Ctrl+C" cleanup). (you) run the verify checklist at its end
+- [ ] **S19c** (you) After the Ctrl+C: `docker compose --profile sim down`, then `docker compose --profile sim up --build` once more so the LKR change is live, tick the checklist in docs/docker.md section 8
+- [x] **S36b** Currency default changed INR -> LKR, tariff 30/kWh (flat, user sets real CEB rate via `TARIFF_PER_KWH`)
 
 ## Phase 6 — Code features to implement (added 2026-12-21)
 **Firmware (C/C++)**
